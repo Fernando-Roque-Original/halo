@@ -28,7 +28,7 @@ track: "ft-gemma"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: []
+partner_tracks: [white-circle, modal]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
 title: ""
@@ -162,4 +162,4 @@ limitations: ""     # free form: where it does not help, what it costs, what you
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "google/gemma-4-26B-A4B-it"}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}

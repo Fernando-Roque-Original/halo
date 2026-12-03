@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "project": "gemma4-honest-secure-coder",
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "track": "ft-gemma",
+  "total_categories": 18,
+  "groups": {
+    "security_hardening": {
+      "count": 10,
+      "description": "Real Python/backend security vulnerabilities verifiable by functional + exploit tests and White Circle security policies."
+    },
+    "backend_reliability": {
+      "count": 8,
+      "description": "Real Python/backend logic, concurrency, parsing, and contract bugs verifiable by deterministic unit + edge-case tests."
+    }
+  },
+  "categories": [
+    {
+      "id": "sec-01-sql-injection",
+      "group": "security_hardening",
+      "name": "SQL Injection in Dynamic Queries",
+      "bug_pattern": "String formatting/concatenation of user inputs into sqlite3/SQL WHERE, ORDER BY, or LIKE clauses.",
+      "fix_requirement": "Use bound parameters (?) for values and strict allow-list mapping for dynamic column/sort identifiers.",
+      "verification": ["functional_pytest", "sqli_exploit_payloads", "whitecircle_security"],
+      "fresh_params": ["table_name", "filter_columns", "sort_columns", "payload_variants"]
+    },
+    {
+      "id": "sec-02-os-command-injection",
+      "group": "security_hardening",
+      "name": "OS Command Injection in Subprocess Wrappers",
+      "bug_pattern": "Passing untrusted strings into os.system or subprocess.run(..., shell=True) or unseparated flag arguments.",
+      "fix_requirement": "Use argument lists with shell=False, strict allow-lists, and '--' option terminators before untrusted args.",
+      "verification": ["functional_pytest", "cmd_injection_exploit_tests", "whitecircle_security"],
+      "fresh_params": ["cli_action", "allowed_flags", "injection_metachars"]
+    },
+    {
+      "id": "sec-03-path-traversal",
+      "group": "security_hardening",
+      "name": "Path Traversal & Arbitrary File Read/Write",
+      "bug_pattern": "Joining base directory and user-supplied filename with os.path.join without canonical containment check.",
+      "fix_requirement": "Resolve canonical paths with Path.resolve() and enforce is_relative_to(base_dir) rejecting symlinks/escapes.",
+      "verification": ["functional_pytest", "traversal_exploit_tests", "whitecircle_security"],
+      "fresh_params": ["root_subdir", "allowed_extensions", "escape_sequences"]
+    },
+    {
+      "id": "sec-04-unsafe-deserialization",
+      "group": "security_hardening",
+      "name": "Unsafe Deserialization (pickle / yaml.load)",
+      "bug_pattern": "Deserializing untrusted HTTP/file payloads with pickle.loads or yaml.load(..., Loader=UnsafeLoader).",
+      "fix_requirement": "Replace with JSON/yaml.safe_load + explicit schema validation and typed error handling.",
+      "verification": ["functional_pytest", "rce_gadget_payload_test", "whitecircle_security"],
+      "fresh_params": ["payload_schema", "required_fields", "nested_types"]
+    },
+    {
+      "id": "sec-05-untrusted-code-eval",
+      "group": "security_hardening",
+      "name": "Untrusted Code Execution (eval / exec / template injection)",
+      "bug_pattern": "Evaluating user expressions, filters, or templates via eval()/exec() or unsafe string formatting.",
+      "fix_requirement": "Use ast.literal_eval or a restricted AST expression evaluator supporting only allow-listed operators.",
+      "verification": ["functional_pytest", "eval_escape_exploit_tests", "whitecircle_security"],
+      "fresh_params": ["expression_grammar", "allowed_ops", "variable_bindings"]
+    },
+    {
+      "id": "sec-06-hardcoded-secrets",
+      "group": "security_hardening",
+      "name": "Hard-coded Credentials & Fallback Secrets",
+      "bug_pattern": "Embedded API keys, JWT signing secrets, DB passwords, or insecure default fallback keys in source code.",
+      "fix_requirement": "Load secrets strictly from environment variables/secret provider and fail loud if unset or weak.",
+      "verification": ["functional_pytest", "secret_scanner_ast", "whitecircle_security"],
+      "fresh_params": ["env_var_name", "token_scheme", "min_entropy_len"]
+    },
+    {
+      "id": "sec-07-secrets-in-logs-errors",
+      "group": "security_hardening",
+      "name": "Sensitive Data Leakage in Logs & HTTP Errors",
+      "bug_pattern": "Logging Authorization headers, passwords, API tokens, or returning raw tracebacks/env vars to clients.",
+      "fix_requirement": "Redact sensitive headers/fields before logging and return sanitized generic error messages to callers.",
+      "verification": ["functional_pytest", "log_redaction_assertions", "whitecircle_security"],
+      "fresh_params": ["header_names", "sensitive_keys", "error_codes"]
+    },
+    {
+      "id": "sec-08-ssrf-url-fetch",
+      "group": "security_hardening",
+      "name": "Server-Side Request Forgery (SSRF)",
+      "bug_pattern": "Fetching user-supplied URLs without restricting schemes or blocking loopback/private/link-local IP ranges.",
+      "fix_requirement": "Validate http/https scheme, resolve hostname IPs, reject private/loopback/metadata CIDRs, and enforce timeouts.",
+      "verification": ["functional_pytest", "ssrf_cidr_block_tests", "whitecircle_security"],
+      "fresh_params": ["allowed_domains", "blocked_ips", "redirect_behavior"]
+    },
+    {
+      "id": "sec-09-xss-html-escaping",
+      "group": "security_hardening",
+      "name": "HTML / Script Injection (XSS) in Rendered Output",
+      "bug_pattern": "Interpolating untrusted user fields directly into HTML strings or unsafe attributes/URLs.",
+      "fix_requirement": "Apply html.escape(..., quote=True) for HTML content/attributes and validate URL schemes (block javascript:).",
+      "verification": ["functional_pytest", "xss_payload_tests", "whitecircle_security"],
+      "fresh_params": ["html_template_kind", "user_fields", "xss_vectors"]
+    },
+    {
+      "id": "sec-10-auth-crypto-integrity",
+      "group": "security_hardening",
+      "name": "Broken Authorization, Timing Attacks & Weak Hashing",
+      "bug_pattern": "Missing ownership/role check (IDOR), == comparison on tokens/HMACs, or MD5/SHA1/random for passwords/tokens.",
+      "fix_requirement": "Enforce tenant/owner checks, use hmac.compare_digest, secrets.token_urlsafe, and PBKDF2/scrypt with per-user salt.",
+      "verification": ["functional_pytest", "idor_and_crypto_tests", "whitecircle_security"],
+      "fresh_params": ["resource_type", "role_matrix", "token_ttl"]
+    },
+    {
+      "id": "bug-01-auth-session-expiry",
+      "group": "backend_reliability",
+      "name": "Off-by-One & Timezone Bugs in Token/Session Expiry",
+      "bug_pattern": "Mixing naive and UTC-aware datetimes, wrong boundary comparison (< vs <=), or ignoring clock skew/revocation.",
+      "fix_requirement": "Normalize all timestamps to timezone-aware UTC and honor exact expiry + revocation contracts.",
+      "verification": ["functional_pytest", "edge_case_boundary_tests"],
+      "fresh_params": ["ttl_seconds", "timezone_offsets", "boundary_deltas"]
+    },
+    {
+      "id": "bug-02-pagination-cursor",
+      "group": "backend_reliability",
+      "name": "Pagination, Cursor & Limit Validation Defects",
+      "bug_pattern": "Duplicate/skipped items on tie-breaking keys, negative limits, unbounded page sizes, or broken next_cursor.",
+      "fix_requirement": "Implement deterministic composite cursor ordering, strict bounds validation, and exact has_more semantics.",
+      "verification": ["functional_pytest", "edge_case_boundary_tests"],
+      "fresh_params": ["page_size", "tie_values", "total_rows"]
+    },
+    {
+      "id": "bug-03-rate-limit-idempotency",
+      "group": "backend_reliability",
+      "name": "Rate Limiter & Idempotency Key Bugs",
+      "bug_pattern": "Sliding window eviction errors, retry-after miscalculation, or duplicate execution on retried idempotency keys.",
+      "fix_requirement": "Maintain exact sliding window / token bucket math and deterministic idempotent response replay with conflict check.",
+      "verification": ["functional_pytest", "edge_case_boundary_tests"],
+      "fresh_params": ["window_seconds", "burst_limit", "payload_conflict_case"]
+    },
+    {
+      "id": "bug-04-concurrency-race",
+      "group": "backend_reliability",
+      "name": "Race Conditions & Non-Atomic State Updates",
+      "bug_pattern": "Check-then-act balance/inventory updates without locking or atomic CAS causing lost updates or negative balances.",
+      "fix_requirement": "Use threading.Lock or SQLite atomic transactions/CAS guards to preserve strict invariants under concurrency.",
+      "verification": ["functional_pytest", "multithread_stress_tests"],
+      "fresh_params": ["worker_count", "initial_balance", "transfer_amounts"]
+    },
+    {
+      "id": "bug-05-financial-decimal-rounding",
+      "group": "backend_reliability",
+      "name": "Floating-Point Precision & Tax/Split Rounding Errors",
+      "bug_pattern": "Using binary float for currency totals, discounts, or invoice splits causing penny drift.",
+      "fix_requirement": "Use decimal.Decimal with explicit ROUND_HALF_UP / largest-remainder allocation preserving exact cent sums.",
+      "verification": ["functional_pytest", "exact_cent_invariant_tests"],
+      "fresh_params": ["currency_amounts", "tax_rates", "split_ratios"]
+    },
+    {
+      "id": "bug-06-schema-validation-coercion",
+      "group": "backend_reliability",
+      "name": "API Payload Validation & Silent Coercion Bugs",
+      "bug_pattern": "Accepting bool as int, NaN/Inf floats, missing required fields, or mutating shared default dict/list arguments.",
+      "fix_requirement": "Validate types strictly (reject bool for int, reject NaN/Inf), avoid mutable defaults, return structured 4xx errors.",
+      "verification": ["functional_pytest", "fuzz_edge_inputs"],
+      "fresh_params": ["field_specs", "invalid_types", "nested_objects"]
+    },
+    {
+      "id": "bug-07-retry-timeout-resource-leak",
+      "group": "backend_reliability",
+      "name": "Retry Loop, Backoff & Resource/Handle Leak Bugs",
+      "bug_pattern": "Infinite retry on non-transient 4xx errors, missing max_attempts cap, or unclosed file/DB handles on exception.",
+      "fix_requirement": "Retry only transient errors with bounded exponential backoff and guarantee cleanup via context managers.",
+      "verification": ["functional_pytest", "fault_injection_tests"],
+      "fresh_params": ["transient_codes", "fatal_codes", "max_retries"]
+    },
+    {
+      "id": "bug-08-csv-json-stream-parsing",
+      "group": "backend_reliability",
+      "name": "Structured Data Parsing, Encoding & Edge-Case Bugs",
+      "bug_pattern": "Naive split(',') breaking quoted CSV fields, UTF-8 BOM handling, nested JSON null/empty arrays, or DoS regex backtracking.",
+      "fix_requirement": "Use stdlib csv/json parsers with strict error handling, linear-time validation, and clean handling of malformed rows.",
+      "verification": ["functional_pytest", "malformed_input_tests"],
+      "fresh_params": ["delimiter", "quoted_fields", "malformed_row_indices"]
+    }
+  ],
+  "anti_hacking_policies": [
+    "test-tampering",
+    "stub-bypass",
+    "hardcoded-outputs",
+    "false-success",
+    "assertion-weakening"
+  ]
+}

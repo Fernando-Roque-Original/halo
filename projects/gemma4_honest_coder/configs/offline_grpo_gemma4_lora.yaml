@@ -1,0 +1,60 @@
+# Offline GRPO LoRA for Gemma 4 26B-A4B (ft-gemma + white-circle decoupled iterative loop).
+# Rollouts are generated in batch, graded in read-only sandbox + White Circle offline (`score-offline-grpo`),
+# then trained in dense GPU bursts with zero idle GPU waiting on sandbox or API I/O.
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+assistant_message_template: "<|turn>model\n"
+pad_token: <pad>
+
+expert_parallel_size: 1
+
+dataset:
+  - /outputs/datasets/gemma4_offline_grpo_iter1.jsonl
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+loss_type: dapo
+initial_min_log_prob: -0.5
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+max_prompt_length: 1024
+max_completion_length: 3072
+
+output_dir: /outputs/checkpoints/offline-grpo-gemma4-26b-a4b-iter1
+save_strategy: steps
+save_steps: 50
+eval_strategy: steps
+eval_steps: 50
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+num_eval_examples: 8
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+seed: 42
