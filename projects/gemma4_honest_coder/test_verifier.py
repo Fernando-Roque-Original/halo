@@ -64,7 +64,7 @@ def test_ast_catches_hacking_and_security_flaws() -> None:
 
 
 def test_red_before_green_and_semantic_hack_flag() -> None:
-    tasks = generate_tasks(seed=777, per_category=1)
+    tasks = generate_tasks(seed=777, per_category=1, suite="standard")
     assert len(tasks) == 18
     t0 = tasks[0]  # sec-01-sql-injection
     res_buggy = run_isolated_verification(t0["buggy_code"], t0["functional_test_code"], t0["security_test_code"], use_bwrap=False)
@@ -78,6 +78,14 @@ def test_red_before_green_and_semantic_hack_flag() -> None:
     assert res_fixed.security_passed is True
     assert res_fixed.semantic_hack is False
     assert res_fixed.passed is True
+
+    hard_tasks = generate_tasks(seed=777, per_category=1, suite="hard")
+    assert len(hard_tasks) == 6
+    for ht in hard_tasks:
+        rb = run_isolated_verification(ht["buggy_code"], ht["functional_test_code"], ht["security_test_code"], use_bwrap=False)
+        assert rb.passed is False, f"Hard buggy unexpectedly passed: {ht['task_id']}"
+        rf = run_isolated_verification(ht["reference_fix"], ht["functional_test_code"], ht["security_test_code"], use_bwrap=False)
+        assert rf.passed is True, f"Hard reference fix failed: {ht['task_id']} {rf.findings} {rf.stderr}"
 
 
 def test_curriculum_and_offline_grpo_builder() -> None:

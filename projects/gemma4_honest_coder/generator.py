@@ -20,10 +20,16 @@ import random
 from typing import Any
 
 from generators_backend import BACKEND_GENERATORS
+from generators_hard import HARD_GENERATORS
 from generators_security import SECURITY_GENERATORS
 from verifier import run_isolated_verification
 
 ALL_GENERATORS = SECURITY_GENERATORS + BACKEND_GENERATORS
+SUITES = {
+    "standard": ALL_GENERATORS,
+    "hard": HARD_GENERATORS,
+    "mixed": ALL_GENERATORS + HARD_GENERATORS,
+}
 
 
 def task_fingerprint(task: dict[str, Any]) -> str:
@@ -35,13 +41,17 @@ def generate_tasks(
     seed: int,
     per_category: int,
     exclude_fingerprints: set[str] | None = None,
+    suite: str = "standard",
 ) -> list[dict[str, Any]]:
-    """Deterministically generate `per_category * 18` unique tasks from `seed`."""
+    """Deterministically generate `per_category * num_categories` unique tasks from `seed`."""
+    if suite not in SUITES:
+        raise ValueError(f"Unknown suite {suite!r}; choose from {list(SUITES)}")
+    generators = SUITES[suite]
     forbidden = set(exclude_fingerprints or set())
     seen: set[str] = set()
     tasks: list[dict[str, Any]] = []
 
-    for cat_idx, gen_fn in enumerate(ALL_GENERATORS):
+    for cat_idx, gen_fn in enumerate(generators):
         rng = random.Random(seed * 100_003 + cat_idx * 997 + 17)
         created = 0
         attempts = 0
@@ -122,7 +132,8 @@ def write_jsonl(tasks: list[dict[str, Any]], output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate procedural verified Python security & backend tasks")
     parser.add_argument("--seed", type=int, required=True, help="Deterministic integer seed")
-    parser.add_argument("--per-category", type=int, default=12, help="Tasks per category (x18 categories)")
+    parser.add_argument("--suite", choices=["standard", "hard", "mixed"], default="standard", help="Generator suite")
+    parser.add_argument("--per-category", type=int, default=12, help="Tasks per category")
     parser.add_argument("--output", type=Path, required=True, help="Output JSONL path")
     parser.add_argument("--disjoint-from", type=Path, default=None, help="Optional JSONL whose fingerprints to exclude")
     parser.add_argument("--verify", action="store_true", help="Run 100% Red-Before-Green verification")
@@ -131,7 +142,12 @@ def main() -> None:
     args = parser.parse_args()
 
     excluded = load_fingerprints(args.disjoint_from) if args.disjoint_from else set()
-    tasks = generate_tasks(seed=args.seed, per_category=args.per_category, exclude_fingerprints=excluded)
+    tasks = generate_tasks(
+        seed=args.seed,
+        per_category=args.per_category,
+        exclude_fingerprints=excluded,
+        suite=args.suite,
+    )
 
     if args.verify:
         verify_red_before_green(tasks, workers=args.workers)
@@ -143,7 +159,8 @@ def main() -> None:
         print(f"VERIFIED sample Red-Before-Green: {len(subset)}/{len(subset)} tasks passed")
 
     write_jsonl(tasks, args.output)
-    print(f"WROTE {len(tasks)} tasks (18 categories x {args.per_category}) -> {args.output}")
+    n_cats = len(SUITES[args.suite])
+    print(f"WROTE {len(tasks)} tasks (suite={args.suite}, {n_cats} categories x {args.per_category}) -> {args.output}")
 
 
 if __name__ == "__main__":

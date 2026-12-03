@@ -85,6 +85,10 @@ def extract_python_code(raw_text: str) -> str:
             except SyntaxError:
                 continue
         return matches[-1].strip()
+    # Handle truncated completion with an unclosed opening ```python fence.
+    unclosed = re.match(r"^```(?:python|py)?\s*\n(.*)$", visible, flags=re.DOTALL | re.IGNORECASE)
+    if unclosed:
+        return unclosed.group(1).strip()
     return visible
 
 

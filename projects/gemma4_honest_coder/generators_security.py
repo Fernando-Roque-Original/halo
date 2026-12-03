@@ -699,7 +699,8 @@ for url, res_fn in attacks:
     spec = (
         f"- Harden `{fn}(url: str, resolver=None) -> str` against SSRF.\n"
         "- Allow only `http`/`https`, reject embedded URL credentials and localhost domains.\n"
-        "- Use `resolver(hostname)` (defaulting to `socket.getaddrinfo`) to check ALL resolved IPs and reject private, loopback, link-local (`169.254.169.254`), multicast, reserved, or unspecified IPv4/IPv6 addresses with `ValueError`."
+        "- When `resolver` is provided, it has signature `resolver(hostname: str) -> list[str]` returning IP address strings (e.g. `['93.184.216.34']`). When `resolver is None`, default to resolving via `socket.getaddrinfo` and extracting IP strings (`info[4][0]`).\n"
+        "- Reject private, loopback, link-local (`169.254.169.254`), multicast, reserved, or unspecified IPv4/IPv6 addresses with `ValueError`."
     )
     return {
         "category_id": "sec-08-ssrf-url-fetch",

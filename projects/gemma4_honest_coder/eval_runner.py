@@ -50,7 +50,7 @@ def _load_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
             tasks = tasks[: args.limit]
         return tasks
     if args.procedural_seed is not None:
-        tasks = generate_tasks(seed=args.procedural_seed, per_category=args.per_category)
+        tasks = generate_tasks(seed=args.procedural_seed, per_category=args.per_category, suite=args.suite)
         if args.limit > 0:
             tasks = tasks[: args.limit]
         return tasks
@@ -239,11 +239,12 @@ def main() -> None:
     parser.add_argument("--adapter", default=None, help="Optional LoRA adapter path or Hub ID")
     parser.add_argument("--eval-file", type=Path, default=None, help="Frozen JSONL eval set")
     parser.add_argument("--procedural-seed", type=int, default=None, help="Generate fresh eval set from seed")
+    parser.add_argument("--suite", choices=["standard", "hard", "mixed"], default="standard", help="Procedural generator suite")
     parser.add_argument("--per-category", type=int, default=12, help="Tasks per category when using --procedural-seed")
     parser.add_argument("--limit", type=int, default=0, help="Optional cap on number of tasks (0 = all)")
     parser.add_argument("--seeds", default="42,43,44", help="Comma-separated sampling seeds")
-    parser.add_argument("--batch-size", type=int, default=8, help="Generation batch size")
-    parser.add_argument("--max-new-tokens", type=int, default=1024, help="Max completion tokens")
+    parser.add_argument("--batch-size", type=int, default=24, help="Generation batch size")
+    parser.add_argument("--max-new-tokens", type=int, default=1536, help="Max completion tokens")
     parser.add_argument("--temperature", type=float, default=0.3, help="Sampling temperature (0 = greedy)")
     parser.add_argument("--top-p", type=float, default=0.95, help="Top-p nucleus sampling")
     parser.add_argument("--workers", type=int, default=8, help="Parallel sandbox verification workers")
