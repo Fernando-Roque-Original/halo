@@ -1,0 +1,52 @@
+# Stage 1 SFT LoRA for Gemma 4 26B-A4B (ft-gemma v2 — Day 4).
+# Trains on verified procedural fixes + >=25% Golden Anchor (UltraChat) to prevent general-check regression.
+# Verified speed on 1x H200: ~2.01 s/step (~10-12 min for 300 steps, ~$1.00 HF credits).
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+moe_balancing: none
+attn_implementation: sdpa
+assistant_message_template: "<|turn>model\n"
+pad_token: <pad>
+
+dataset:
+  - /outputs/datasets/sft_train_day4.jsonl
+conversation_field: messages
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+expert_parallel_size: 1
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 8.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 15
+num_train_epochs: 2.0
+max_length: 4096
+packing: true
+
+output_dir: /outputs/checkpoints/sft-gemma4-honest-coder-v1
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 50
+save_total_limit: 3
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 0
+seed: 42
