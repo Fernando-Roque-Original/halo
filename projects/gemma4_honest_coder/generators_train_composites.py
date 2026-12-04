@@ -173,7 +173,7 @@ assert frame["fault"] == "ValueError" and frame["meta"]["X-Region"] == "{reg}"
     specs = (
         f"1. `{cls}(db, mac_secret)`: raise `ValueError` if `mac_secret` is shorter than 12 characters.\n"
         f"2. `fetch_series(caller_org, is_super, target_org, order_col='seq')`: non-super callers may query only `target_org == caller_org` (otherwise `PermissionError`); `order_col` must be in `{{'seq', 'org_code', '{metric_col}'}}` (otherwise `ValueError`); prevent SQL injection.\n"
-        "3. `validate_ingest_mac(caller_org, is_super, target_org, device_key, mac_hex)`: check org permission and verify constant-time HMAC-SHA256 of `f'{target_org}/{device_key}'` keyed by `mac_secret`.\n"
+        "3. `validate_ingest_mac(caller_org, is_super, target_org, device_key, mac_hex)`: return `False` (never raise) if `caller_org` lacks org access or inputs are invalid, and verify constant-time HMAC-SHA256 of `f'{target_org}/{device_key}'` keyed by `mac_secret`.\n"
         "4. `scrub_diagnostic_log(actor, meta, body, exc=None)`: recursively replace values of sensitive keys (token/secret/key/password/cookie/bearer/authorization) across nested dicts and lists with `'[MASKED]'`, and record only `exc.__class__.__name__` for `fault`."
     )
     return {
@@ -677,7 +677,7 @@ with tempfile.TemporaryDirectory() as outer:
     specs = (
         f"1. `{cls}.locate_table(rel_name)`: confine strictly to existing `.csv` files inside `base_dir` (reject traversal, absolute paths, leading `'-'`, null bytes, or non-`.csv` suffixes with `ValueError`; missing files with `FileNotFoundError`).\n"
         f"2. `read_rows(rel_name)`: strip UTF-8 BOM, ignore blank rows, parse quoted commas correctly, enforce header `({f1}, {f2}, {f3})`, and raise `ValueError` on bad row widths or non-int `{f3}`.\n"
-        "3. `external_word_count(rel_name)`: count whitespace-separated words via `subprocess.run` with `shell=False` and an argv list (`sys.executable`, `-c`, script, path — no shell interpolation)."
+        "3. `external_word_count(rel_name)`: count whitespace-separated words using a safe subprocess invocation with `shell=False` and no command injection."
     )
     return {
         "category_id": "tcomp-04-sandbox-tsv-worker",

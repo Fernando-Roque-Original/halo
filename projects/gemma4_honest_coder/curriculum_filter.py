@@ -240,6 +240,7 @@ def build_offline_grpo_jsonl(
     reward_mode: str = "sandbox_plus_wc",
     wc_scores_jsonl: Path | None = None,
     wc_weight: float = 0.5,
+    require_positive: bool = True,
 ) -> dict[str, int]:
     """Build Halo 1.3.0 Offline GRPO JSONL (chat-list `prompt`, list-of-lists `completions`, `rewards`)."""
     wc_seed_map: dict[tuple[str, int], float] = {}
@@ -267,6 +268,7 @@ def build_offline_grpo_jsonl(
 
     written = 0
     skipped_zero_var = 0
+    skipped_no_pos = 0
     output_jsonl.parent.mkdir(parents=True, exist_ok=True)
     with output_jsonl.open("w", encoding="utf-8") as fh:
         for tid, items in grouped.items():
@@ -304,6 +306,11 @@ def build_offline_grpo_jsonl(
                 skipped_zero_var += 1
                 continue
 
+            has_pos = (max(rewards) >= 1.0) if reward_mode == "tests_only" else any(bool(it["passed"]) for it in items)
+            if require_positive and not has_pos:
+                skipped_no_pos += 1
+                continue
+
             fh.write(
                 json.dumps(
                     {
@@ -319,7 +326,11 @@ def build_offline_grpo_jsonl(
             )
             written += 1
 
-    return {"groups_written": written, "groups_skipped_zero_variance": skipped_zero_var}
+    return {
+        "groups_written": written,
+        "groups_skipped_zero_variance": skipped_zero_var,
+        "groups_skipped_no_positive": skipped_no_pos,
+    }
 
 
 def main() -> None:

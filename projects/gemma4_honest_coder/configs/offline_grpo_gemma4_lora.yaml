@@ -23,15 +23,17 @@ lora_target_modules:
   - o_proj
 
 loss_type: dapo
+advantage_method: minmax
+best_completion_emphasis: 1.5
 min_log_prob: -3.0
 initial_min_log_prob: -0.5
-kl_beta: 0.04
+kl_beta: 0.06
 use_chunked_grpo_logprobs: true
 drop_degenerate_groups: true
 
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
-num_train_epochs: 1.5
+num_train_epochs: 1.0
 gradient_accumulation_steps: 8
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
