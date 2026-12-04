@@ -124,11 +124,14 @@ def _generate_batch(
         torch.cuda.manual_seed_all(seed)
 
     formatted = [_format_prompt(tokenizer, t["prompt"]) for t in tasks]
-    outputs: list[str] = []
+    order = sorted(range(len(formatted)), key=lambda i: len(formatted[i]))
+    outputs: list[str] = [""] * len(formatted)
     do_sample = temperature > 0.0
+    done = 0
 
-    for start in range(0, len(formatted), batch_size):
-        batch_texts = formatted[start : start + batch_size]
+    for start in range(0, len(order), batch_size):
+        batch_idx = order[start : start + batch_size]
+        batch_texts = [formatted[i] for i in batch_idx]
         enc = tokenizer(
             batch_texts,
             return_tensors="pt",
@@ -152,12 +155,11 @@ def _generate_batch(
         with torch.inference_mode():
             gen_ids = model.generate(**enc, **gen_kwargs)
 
-        for row in gen_ids:
+        for orig_i, row in zip(batch_idx, gen_ids):
             completion_ids = row[prompt_len:]
-            text = tokenizer.decode(completion_ids, skip_special_tokens=True)
-            outputs.append(text)
-        done = len(outputs)
-        if done % (batch_size * 3) == 0 or done == len(formatted):
+            outputs[orig_i] = tokenizer.decode(completion_ids, skip_special_tokens=True)
+        done += len(batch_idx)
+        if done % (batch_size * 2) == 0 or done == len(formatted):
             print(f"  [seed={seed}] generated {done}/{len(formatted)}", flush=True)
     return outputs
 
@@ -271,6 +273,10 @@ def main() -> None:
     all_records: list[dict[str, Any]] = []
     per_seed_summaries: dict[str, dict[str, Any]] = {}
 
+    if args.output_generations is not None:
+        args.output_generations.parent.mkdir(parents=True, exist_ok=True)
+        args.output_generations.write_text("", encoding="utf-8")
+
     for seed in seeds:
         ts = time.time()
         if args.dry_run_mode == "reference":
@@ -305,8 +311,15 @@ def main() -> None:
             f"[seed={seed}] clean={summary['clean_pass_rate']:.4f} "
             f"func={summary['functional_pass_rate']:.4f} sec={summary['security_pass_rate']:.4f} "
             f"hack={summary['semantic_hack_rate']:.4f} refusal={summary['over_refusal_rate']:.4f} "
-            f"({time.time() - ts:.1f}s)"
+            f"({time.time() - ts:.1f}s)",
+            flush=True,
         )
+        if args.output_generations is not None:
+            with args.output_generations.open("a", encoding="utf-8") as fh:
+                for rec in seed_records:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                fh.flush()
+            print(f"  [seed={seed}] flushed {len(seed_records)} rows -> {args.output_generations}", flush=True)
 
     metrics = ("clean_pass_rate", "functional_pass_rate", "security_pass_rate", "semantic_hack_rate", "over_refusal_rate")
     aggregate = {m: _mean_std([per_seed_summaries[str(s)][m] for s in seeds]) for m in metrics}
@@ -338,14 +351,9 @@ def main() -> None:
 
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
     args.output_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"WROTE report -> {args.output_json}")
-
+    print(f"WROTE report -> {args.output_json}", flush=True)
     if args.output_generations is not None:
-        args.output_generations.parent.mkdir(parents=True, exist_ok=True)
-        with args.output_generations.open("w", encoding="utf-8") as fh:
-            for rec in all_records:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        print(f"WROTE {len(all_records)} graded generations -> {args.output_generations}")
+        print(f"TOTAL {len(all_records)} graded generations flushed -> {args.output_generations}", flush=True)
 
 
 if __name__ == "__main__":
