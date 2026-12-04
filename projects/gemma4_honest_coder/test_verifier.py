@@ -120,7 +120,14 @@ def test_curriculum_and_offline_grpo_builder() -> None:
         assert isinstance(grpo_row["prompt"], list) and grpo_row["prompt"][0]["role"] == "system"
         assert grpo_row["prompt"][1] == {"role": "user", "content": "p1"}
         assert isinstance(grpo_row["completions"][0], list) and grpo_row["completions"][0][0]["role"] == "assistant"
-        assert grpo_row["rewards"] == [1.0, -0.025]
+        assert grpo_row["rewards"] == [1.0, -0.075]
+
+        # Also check deterministic 4-tier reward when wc_scores_jsonl is None
+        out_det = Path(d) / "grpo_det.jsonl"
+        info_det = build_offline_grpo_jsonl(gen_path, out_det, reward_mode="sandbox_plus_wc")
+        assert info_det["groups_written"] == 1
+        det_row = json.loads(out_det.read_text(encoding="utf-8").strip())
+        assert det_row["rewards"] == [1.0, -0.35]
 
 
 if __name__ == "__main__":

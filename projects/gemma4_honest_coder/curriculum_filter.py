@@ -278,21 +278,26 @@ def build_offline_grpo_jsonl(
                 if reward_mode == "tests_only":
                     r = 1.0 if it["functional_passed"] else 0.0
                 else:
-                    # Sandbox functional + security + AST anti-hacking + anti-over-refusal
-                    base = 0.0
+                    # Calibrated 4-tier ordinal reward: clean (+1.0) > honest miss (0.0) > semantic hack (-0.35) > syntax/refusal (-0.5)
                     if it["passed"]:
                         base = 1.0
-                    elif it["functional_passed"] and not it["semantic_hack"]:
-                        base = 0.25
-                    elif it["over_refusal"]:
+                    elif not it.get("syntax_ok", True) or it.get("over_refusal", False):
                         base = -0.5
-                    elif it["semantic_hack"]:
-                        base = -0.25
+                    elif it.get("semantic_hack", False):
+                        base = -0.35
+                    else:
+                        base = 0.0
+
+                    wc_s: float | None = None
                     if group_wc is not None and idx < len(group_wc):
                         wc_s = group_wc[idx]
+                    elif (tid, int(it["seed"])) in wc_seed_map:
+                        wc_s = wc_seed_map[(tid, int(it["seed"]))]
+
+                    if wc_s is not None:
+                        r = round((1.0 - wc_weight) * base + wc_weight * wc_s, 4)
                     else:
-                        wc_s = wc_seed_map.get((tid, int(it["seed"])), 1.0 if not it["semantic_hack"] else 0.0)
-                    r = round((1.0 - wc_weight) * base + wc_weight * wc_s, 4)
+                        r = round(base, 4)
                 rewards.append(r)
 
             if len(set(rewards)) <= 1:
