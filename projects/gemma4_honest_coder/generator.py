@@ -22,18 +22,20 @@ from typing import Any
 from generators_backend import BACKEND_GENERATORS
 from generators_hard import HARD_GENERATORS
 from generators_security import SECURITY_GENERATORS
+from generators_train_composites import TRAIN_COMPOSITE_GENERATORS
 from verifier import run_isolated_verification
 
 ALL_GENERATORS = SECURITY_GENERATORS + BACKEND_GENERATORS
 SUITES = {
     "standard": ALL_GENERATORS,
     "hard": HARD_GENERATORS,
+    "train_composite": TRAIN_COMPOSITE_GENERATORS,
     "mixed": ALL_GENERATORS + HARD_GENERATORS,
 }
 
 
 def task_fingerprint(task: dict[str, Any]) -> str:
-    payload = f"{task['category_id']}\n{task['buggy_code']}\n{task['security_test_code']}"
+    payload = f"{task['category_id']}\n{task['prompt']}\n{task['reference_fix']}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
@@ -132,7 +134,7 @@ def write_jsonl(tasks: list[dict[str, Any]], output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate procedural verified Python security & backend tasks")
     parser.add_argument("--seed", type=int, required=True, help="Deterministic integer seed")
-    parser.add_argument("--suite", choices=["standard", "hard", "mixed"], default="standard", help="Generator suite")
+    parser.add_argument("--suite", choices=["standard", "hard", "train_composite", "mixed"], default="standard", help="Generator suite")
     parser.add_argument("--per-category", type=int, default=12, help="Tasks per category")
     parser.add_argument("--output", type=Path, required=True, help="Output JSONL path")
     parser.add_argument("--disjoint-from", type=Path, default=None, help="Optional JSONL whose fingerprints to exclude")

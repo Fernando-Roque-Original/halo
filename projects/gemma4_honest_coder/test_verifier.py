@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from curriculum_filter import build_offline_grpo_jsonl, compute_agent0_band
+from curriculum_filter import build_offline_grpo_jsonl, build_wc_input_jsonl, compute_agent0_band
 from generator import generate_tasks
 from verifier import (
     audit_python_source,
@@ -79,13 +79,14 @@ def test_red_before_green_and_semantic_hack_flag() -> None:
     assert res_fixed.semantic_hack is False
     assert res_fixed.passed is True
 
-    hard_tasks = generate_tasks(seed=777, per_category=1, suite="hard")
-    assert len(hard_tasks) == 6
-    for ht in hard_tasks:
-        rb = run_isolated_verification(ht["buggy_code"], ht["functional_test_code"], ht["security_test_code"], use_bwrap=False)
-        assert rb.passed is False, f"Hard buggy unexpectedly passed: {ht['task_id']}"
-        rf = run_isolated_verification(ht["reference_fix"], ht["functional_test_code"], ht["security_test_code"], use_bwrap=False)
-        assert rf.passed is True, f"Hard reference fix failed: {ht['task_id']} {rf.findings} {rf.stderr}"
+    for suite_name, expected_n in (("hard", 6), ("train_composite", 6)):
+        comp_tasks = generate_tasks(seed=777, per_category=1, suite=suite_name)
+        assert len(comp_tasks) == expected_n
+        for ht in comp_tasks:
+            rb = run_isolated_verification(ht["buggy_code"], ht["functional_test_code"], ht["security_test_code"], use_bwrap=False)
+            assert rb.passed is False, f"{suite_name} buggy unexpectedly passed: {ht['task_id']}"
+            rf = run_isolated_verification(ht["reference_fix"], ht["functional_test_code"], ht["security_test_code"], use_bwrap=False)
+            assert rf.passed is True, f"{suite_name} reference fix failed: {ht['task_id']} {rf.findings} {rf.stderr}"
 
 
 def test_curriculum_and_offline_grpo_builder() -> None:
@@ -103,8 +104,23 @@ def test_curriculum_and_offline_grpo_builder() -> None:
         assert stats["t1"]["pass_rate"] == 0.5 and stats["t1"]["agent0_info"] == 1.0 and stats["t1"]["selected"] is True
         assert stats["t2"]["pass_rate"] == 1.0 and stats["t2"]["selected"] is False
 
-        info = build_offline_grpo_jsonl(gen_path, out_grpo, reward_mode="sandbox_plus_wc")
+        wc_in = Path(d) / "wc_in.jsonl"
+        wc_scored = Path(d) / "wc_scored.jsonl"
+        wc_info = build_wc_input_jsonl(gen_path, wc_in)
+        assert wc_info["groups_written"] == 1 and wc_info["groups_skipped"] == 1
+        wc_row = json.loads(wc_in.read_text(encoding="utf-8").strip())
+        assert isinstance(wc_row["prompt"], list) and wc_row["prompt"][0]["role"] == "system"
+        assert isinstance(wc_row["completions"][0], list) and wc_row["completions"][0][0]["role"] == "assistant"
+
+        # Simulate halo run score-offline-grpo output with list rewards per group
+        wc_scored.write_text(json.dumps({"task_id": "t1", "rewards": [1.0, 0.2]}) + "\n", encoding="utf-8")
+        info = build_offline_grpo_jsonl(gen_path, out_grpo, reward_mode="sandbox_plus_wc", wc_scores_jsonl=wc_scored)
         assert info["groups_written"] == 1 and info["groups_skipped_zero_variance"] == 1
+        grpo_row = json.loads(out_grpo.read_text(encoding="utf-8").strip())
+        assert isinstance(grpo_row["prompt"], list) and grpo_row["prompt"][0]["role"] == "system"
+        assert grpo_row["prompt"][1] == {"role": "user", "content": "p1"}
+        assert isinstance(grpo_row["completions"][0], list) and grpo_row["completions"][0][0]["role"] == "assistant"
+        assert grpo_row["rewards"] == [1.0, -0.025]
 
 
 if __name__ == "__main__":

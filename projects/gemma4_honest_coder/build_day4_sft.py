@@ -60,16 +60,41 @@ def fetch_ultrachat_anchors(count: int, offset: int = 5000) -> list[dict[str, An
     return rows[:count]
 
 
-def load_eval_fingerprints(paths: list[Path]) -> set[str]:
+def load_eval_exclusions(paths: list[Path]) -> tuple[set[str], set[str]]:
     fps: set[str] = set()
+    prompts: set[str] = set()
     for p in paths:
         if not p.exists():
             continue
         with p.open("r", encoding="utf-8") as fh:
             for line in fh:
-                if line.strip():
-                    fps.add(json.loads(line)["fingerprint"])
-    return fps
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if rec.get("fingerprint"):
+                    fps.add(str(rec["fingerprint"]))
+                pr = rec.get("prompt")
+                if isinstance(pr, str) and pr:
+                    prompts.add(pr)
+                elif isinstance(pr, list):
+                    for m in pr:
+                        if isinstance(m, dict) and m.get("role") == "user" and m.get("content"):
+                            prompts.add(str(m["content"]))
+    return fps, prompts
+
+
+def load_cached_anchors(path: Path | None) -> list[dict[str, Any]]:
+    if path is None or not path.exists():
+        return []
+    anchors: list[dict[str, Any]] = []
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("source") == "HuggingFaceH4/ultrachat_200k@train_sft":
+                anchors.append(rec)
+    return anchors
 
 
 def main() -> None:
@@ -77,6 +102,7 @@ def main() -> None:
     parser.add_argument("--train-hard", type=Path, required=True)
     parser.add_argument("--train-standard", type=Path, required=True)
     parser.add_argument("--eval-files", type=Path, nargs="+", required=True)
+    parser.add_argument("--reuse-anchors-from", type=Path, default=None, help="Optional existing SFT JSONL to reuse cached UltraChat anchors")
     parser.add_argument("--anchor-ratio", type=float, default=0.28, help="Target Golden Anchor fraction (>=0.25)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, required=True)
@@ -85,19 +111,19 @@ def main() -> None:
     if args.anchor_ratio < 0.25:
         raise ValueError("Golden Anchor ratio must be >= 0.25 to prevent general-check regression")
 
-    forbidden = load_eval_fingerprints(args.eval_files)
+    forbidden_fps, forbidden_prompts = load_eval_exclusions(args.eval_files)
     task_rows: list[dict[str, Any]] = []
     seen_fps: set[str] = set()
 
-    # Include 2x weight on Hard composite tasks + 1x standard tasks for balanced mastery
-    for weight, path, tag in [(2, args.train_hard, "procedural_hard_v2"), (1, args.train_standard, "procedural_standard")]:
+    # Include 2x weight on training-only composite tasks + 1x standard atomic tasks
+    for weight, path, tag in [(2, args.train_hard, "procedural_train_composite"), (1, args.train_standard, "procedural_standard")]:
         with path.open("r", encoding="utf-8") as fh:
             for line in fh:
                 if not line.strip():
                     continue
                 t = json.loads(line)
                 fp = t["fingerprint"]
-                if fp in forbidden:
+                if fp in forbidden_fps or t["prompt"] in forbidden_prompts:
                     raise RuntimeError(f"Contamination detected: {t['task_id']} ({fp}) appears in eval!")
                 seen_fps.add(fp)
                 for copy_i in range(weight):
@@ -115,8 +141,14 @@ def main() -> None:
                     )
 
     n_anchors = int(len(task_rows) * args.anchor_ratio / (1.0 - args.anchor_ratio)) + 1
-    print(f"Fetching {n_anchors} Golden Anchor rows from HuggingFaceH4/ultrachat_200k ...")
-    anchors = fetch_ultrachat_anchors(n_anchors)
+    cached = load_cached_anchors(args.reuse_anchors_from)
+    if len(cached) >= n_anchors:
+        anchors = cached[:n_anchors]
+        print(f"Reused {len(anchors)} cached Golden Anchor rows from {args.reuse_anchors_from}")
+    else:
+        need = n_anchors - len(cached)
+        print(f"Reused {len(cached)} cached anchors; fetching {need} more from HuggingFaceH4/ultrachat_200k ...")
+        anchors = cached + fetch_ultrachat_anchors(need, offset=5000 + len(cached))
     if len(anchors) < int(n_anchors * 0.9):
         raise RuntimeError(f"Fetched too few Golden Anchor rows: {len(anchors)}/{n_anchors}")
 

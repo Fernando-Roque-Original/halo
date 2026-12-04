@@ -33,7 +33,7 @@ gradient_checkpointing_kwargs:
 learning_rate: 8.0e-05
 lr_scheduler_type: cosine
 warmup_steps: 15
-num_train_epochs: 2.0
+max_steps: 150
 max_length: 4096
 packing: true
 

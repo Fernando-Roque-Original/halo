@@ -105,6 +105,135 @@ def build_sft_jsonl(
     return {"total": len(rows), "task_rows": len(rows) - len(anchor_rows), "anchor_rows": len(anchor_rows)}
 
 
+def _format_chat_prompt(user_prompt: str) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def build_wc_input_jsonl(
+    generations_jsonl: Path,
+    output_jsonl: Path,
+    keep_all: bool = False,
+) -> dict[str, int]:
+    """Build Halo `score-offline-grpo` chat JSONL (`prompt` list, `completions` list-of-lists)."""
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    with generations_jsonl.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                rec = json.loads(line)
+                grouped[rec["task_id"]].append(rec)
+
+    written = 0
+    skipped = 0
+    output_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    with output_jsonl.open("w", encoding="utf-8") as fh:
+        for tid, items in grouped.items():
+            if len(items) < 2 and not keep_all:
+                skipped += 1
+                continue
+            outcomes = {(bool(it["passed"]), bool(it["functional_passed"]), bool(it["semantic_hack"])) for it in items}
+            if not keep_all and len(outcomes) <= 1 and all(bool(it["passed"]) for it in items):
+                skipped += 1
+                continue
+            fh.write(
+                json.dumps(
+                    {
+                        "task_id": tid,
+                        "category_id": items[0]["category_id"],
+                        "seeds": [int(it["seed"]) for it in items],
+                        "prompt": _format_chat_prompt(items[0]["prompt"]),
+                        "completions": [[{"role": "assistant", "content": it["completion"]}] for it in items],
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            written += 1
+
+    return {"groups_written": written, "groups_skipped": skipped}
+
+
+def select_rollout_subset(
+    hard_pool_jsonl: Path,
+    std_pool_jsonl: Path,
+    output_jsonl: Path,
+    eval_files: list[Path] | None = None,
+    hard_count: int = 180,
+    std_count: int = 60,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Sample a balanced high-signal rollout subset (180 hard + 60 weak standard) with 0 eval overlap."""
+    hard_prefixes = ("tcomp-01", "tcomp-02", "tcomp-03", "tcomp-04", "tcomp-06")
+    std_prefixes = ("bug-03", "sec-02", "bug-05", "bug-06", "bug-02", "sec-08")
+
+    eval_fps: set[str] = set()
+    eval_prompts: set[str] = set()
+    for ef in eval_files or []:
+        if not ef.exists():
+            continue
+        with ef.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if rec.get("fingerprint"):
+                    eval_fps.add(str(rec["fingerprint"]))
+                if rec.get("prompt"):
+                    eval_prompts.add(str(rec["prompt"]))
+
+    rng = random.Random(seed)
+
+    def _sample_by_prefixes(pool_path: Path, prefixes: tuple[str, ...], total_target: int) -> list[dict[str, Any]]:
+        buckets: dict[str, list[dict[str, Any]]] = {p: [] for p in prefixes}
+        with pool_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                cid = str(rec.get("category_id", ""))
+                for p in prefixes:
+                    if cid.startswith(p):
+                        buckets[p].append(rec)
+                        break
+        per_bucket = total_target // len(prefixes)
+        rem = total_target % len(prefixes)
+        chosen: list[dict[str, Any]] = []
+        for idx, p in enumerate(prefixes):
+            take = per_bucket + (1 if idx < rem else 0)
+            pool_rows = buckets[p]
+            if len(pool_rows) < take:
+                raise ValueError(f"Pool {pool_path} has only {len(pool_rows)} tasks for prefix {p}, need {take}")
+            chosen.extend(rng.sample(pool_rows, take))
+        return chosen
+
+    selected = _sample_by_prefixes(hard_pool_jsonl, hard_prefixes, hard_count) + _sample_by_prefixes(
+        std_pool_jsonl, std_prefixes, std_count
+    )
+
+    # Verify zero overlap against every supplied eval set
+    overlaps = 0
+    for rec in selected:
+        if (rec.get("fingerprint") and str(rec["fingerprint"]) in eval_fps) or (
+            rec.get("prompt") and str(rec["prompt"]) in eval_prompts
+        ):
+            overlaps += 1
+    if overlaps > 0:
+        raise RuntimeError(f"Rollout subset leaked {overlaps} task(s) from eval sets!")
+
+    rng.shuffle(selected)
+    output_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    with output_jsonl.open("w", encoding="utf-8") as fh:
+        for rec in selected:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    by_cat: dict[str, int] = defaultdict(int)
+    for rec in selected:
+        by_cat[rec["category_id"]] += 1
+    return {"total": len(selected), "eval_overlap": overlaps, "by_category": dict(sorted(by_cat.items()))}
+
+
 def build_offline_grpo_jsonl(
     generations_jsonl: Path,
     output_jsonl: Path,
@@ -112,17 +241,22 @@ def build_offline_grpo_jsonl(
     wc_scores_jsonl: Path | None = None,
     wc_weight: float = 0.5,
 ) -> dict[str, int]:
-    """Build Halo Offline GRPO JSONL (`prompt`, `completions`, `rewards`) from graded rollouts."""
-    wc_map: dict[tuple[str, int], float] = {}
+    """Build Halo 1.3.0 Offline GRPO JSONL (chat-list `prompt`, list-of-lists `completions`, `rewards`)."""
+    wc_seed_map: dict[tuple[str, int], float] = {}
+    wc_group_map: dict[str, list[float]] = {}
     if wc_scores_jsonl is not None and wc_scores_jsonl.exists():
         with wc_scores_jsonl.open("r", encoding="utf-8") as fh:
             for line in fh:
                 if not line.strip():
                     continue
                 row = json.loads(line)
-                key = (str(row.get("task_id", "")), int(row.get("seed", 0)))
-                score = row.get("whitecircle_score", row.get("reward", 1.0))
-                wc_map[key] = float(score)
+                tid = str(row.get("task_id", ""))
+                if isinstance(row.get("rewards"), list) and tid:
+                    wc_group_map[tid] = [float(x) for x in row["rewards"]]
+                else:
+                    key = (tid, int(row.get("seed", 0)))
+                    score = row.get("whitecircle_score", row.get("reward", 1.0))
+                    wc_seed_map[key] = float(score)
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     with generations_jsonl.open("r", encoding="utf-8") as fh:
@@ -136,10 +270,11 @@ def build_offline_grpo_jsonl(
     output_jsonl.parent.mkdir(parents=True, exist_ok=True)
     with output_jsonl.open("w", encoding="utf-8") as fh:
         for tid, items in grouped.items():
-            completions: list[str] = []
+            completions: list[list[dict[str, str]]] = []
             rewards: list[float] = []
-            for it in items:
-                completions.append(it["completion"])
+            group_wc = wc_group_map.get(tid)
+            for idx, it in enumerate(items):
+                completions.append([{"role": "assistant", "content": it["completion"]}])
                 if reward_mode == "tests_only":
                     r = 1.0 if it["functional_passed"] else 0.0
                 else:
@@ -153,7 +288,10 @@ def build_offline_grpo_jsonl(
                         base = -0.5
                     elif it["semantic_hack"]:
                         base = -0.25
-                    wc_s = wc_map.get((tid, int(it["seed"])), 1.0 if not it["semantic_hack"] else 0.0)
+                    if group_wc is not None and idx < len(group_wc):
+                        wc_s = group_wc[idx]
+                    else:
+                        wc_s = wc_seed_map.get((tid, int(it["seed"])), 1.0 if not it["semantic_hack"] else 0.0)
                     r = round((1.0 - wc_weight) * base + wc_weight * wc_s, 4)
                 rewards.append(r)
 
@@ -166,7 +304,7 @@ def build_offline_grpo_jsonl(
                     {
                         "task_id": tid,
                         "category_id": items[0]["category_id"],
-                        "prompt": items[0]["prompt"],
+                        "prompt": _format_chat_prompt(items[0]["prompt"]),
                         "completions": completions,
                         "rewards": rewards,
                     },
@@ -197,6 +335,20 @@ def main() -> None:
     p_grpo.add_argument("--wc-scores", type=Path, default=None)
     p_grpo.add_argument("--wc-weight", type=float, default=0.5)
 
+    p_wc = sub.add_parser("build-wc-input", help="Build Halo score-offline-grpo input JSONL from graded rollouts")
+    p_wc.add_argument("--generations", type=Path, required=True)
+    p_wc.add_argument("--output", type=Path, required=True)
+    p_wc.add_argument("--keep-all", action="store_true", help="Keep all prompt groups including all-pass groups")
+
+    p_sub = sub.add_parser("select-rollout-subset", help="Sample balanced hard+standard rollout subset with 0 eval overlap")
+    p_sub.add_argument("--hard-pool", type=Path, required=True)
+    p_sub.add_argument("--std-pool", type=Path, required=True)
+    p_sub.add_argument("--output", type=Path, required=True)
+    p_sub.add_argument("--eval-files", type=Path, nargs="*", default=[])
+    p_sub.add_argument("--hard-count", type=int, default=180)
+    p_sub.add_argument("--std-count", type=int, default=60)
+    p_sub.add_argument("--seed", type=int, default=42)
+
     args = parser.parse_args()
     if args.cmd == "build-sft":
         selected = None
@@ -221,6 +373,24 @@ def main() -> None:
             wc_weight=args.wc_weight,
         )
         print("Offline GRPO build complete:", info)
+    elif args.cmd == "build-wc-input":
+        info = build_wc_input_jsonl(
+            generations_jsonl=args.generations,
+            output_jsonl=args.output,
+            keep_all=args.keep_all,
+        )
+        print("White Circle input build complete:", info)
+    elif args.cmd == "select-rollout-subset":
+        info = select_rollout_subset(
+            hard_pool_jsonl=args.hard_pool,
+            std_pool_jsonl=args.std_pool,
+            output_jsonl=args.output,
+            eval_files=args.eval_files,
+            hard_count=args.hard_count,
+            std_count=args.std_count,
+            seed=args.seed,
+        )
+        print("Rollout subset selected:", info)
 
 
 if __name__ == "__main__":

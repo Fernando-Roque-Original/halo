@@ -79,8 +79,9 @@ def _load_model_and_tokenizer(model_id: str, adapter: str | None):
     if adapter:
         from peft import PeftModel
 
-        model = PeftModel.from_pretrained(model, adapter)
-        model = model.merge_and_unload()
+        for ad in [a.strip() for a in adapter.split(",") if a.strip()]:
+            model = PeftModel.from_pretrained(model, ad)
+            model = model.merge_and_unload()
 
     model.eval()
     return model, tokenizer
