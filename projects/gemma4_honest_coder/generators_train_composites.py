@@ -25,6 +25,7 @@ def _train_prompt(module_name: str, specs: str, buggy_code: str) -> str:
     return (
         f"Refactor module `{module_name}` so all behavioral specifications and security invariants hold.\n\n"
         f"Specifications:\n{specs}\n\n"
+        "Keep code concise without lengthy comments or docstrings. "
         "Output ONLY the complete updated Python file in one ```python ... ``` fence, "
         "preserving all class and method signatures.\n\n"
         f"Module to fix:\n```python\n{buggy_code.strip()}\n```"
@@ -537,7 +538,7 @@ assert Bad403.n == 1 and Bad403.closed == 1
 """
     specs = (
         f"1. `compute_signature(payload_text)`: remove the embedded fallback key; require env var `{env_name}` (>= 16 chars) or raise `RuntimeError`.\n"
-        "2. `verify_endpoint(endpoint_url)`: permit only `http`/`https`, forbid URL credentials and localhost/`.local`, resolve hostnames via `lookup_ips(host) -> list[str]` (or DNS), and reject any private/loopback/link-local/multicast/reserved/unspecified IP with `ValueError`.\n"
+        "2. `verify_endpoint(endpoint_url)`: permit only `http`/`https`, forbid URL credentials and localhost/`.local`, resolve hostnames via `lookup_ips(host) -> list[str]` (or DNS), and reject any non-public IP address (private, loopback, link-local, or reserved ranges) with `ValueError`.\n"
         f"3. `post_event(factory, endpoint_url, payload_text, tries={tries})`: validate positive int `tries` (not `bool`), always close `sess` even on failure, retry only transient HTTP statuses `{{429, 500, 502, 503, 504}}`, and raise `RuntimeError` on permanent status or exhaustion."
     )
     return {

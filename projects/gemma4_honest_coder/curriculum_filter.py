@@ -234,6 +234,122 @@ def select_rollout_subset(
     return {"total": len(selected), "eval_overlap": overlaps, "by_category": dict(sorted(by_cat.items()))}
 
 
+def select_iter2_subset(
+    comp_pool_jsonl: Path,
+    output_jsonl: Path,
+    eval_files: list[Path] | None = None,
+    per_cat: int = 36,
+    seed: int = 52,
+) -> dict[str, Any]:
+    """Sample focused Iteration 2 rollout subset across refreshed composite categories with 0 eval overlap."""
+    prefixes = ("tcomp-01", "tcomp-03", "tcomp-04", "tcomp-06")
+    eval_fps: set[str] = set()
+    eval_prompts: set[str] = set()
+    for ef in eval_files or []:
+        if not ef.exists():
+            continue
+        with ef.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if rec.get("fingerprint"):
+                    eval_fps.add(str(rec["fingerprint"]))
+                pr = rec.get("prompt")
+                if isinstance(pr, str) and pr:
+                    eval_prompts.add(pr)
+                elif isinstance(pr, list):
+                    for m in pr:
+                        if isinstance(m, dict) and m.get("role") == "user" and m.get("content"):
+                            eval_prompts.add(str(m["content"]))
+
+    buckets: dict[str, list[dict[str, Any]]] = {p: [] for p in prefixes}
+    with comp_pool_jsonl.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            cid = str(rec.get("category_id", ""))
+            for p in prefixes:
+                if cid.startswith(p):
+                    buckets[p].append(rec)
+                    break
+
+    rng = random.Random(seed)
+    selected: list[dict[str, Any]] = []
+    for p in prefixes:
+        if len(buckets[p]) < per_cat:
+            raise ValueError(f"Pool {comp_pool_jsonl} has only {len(buckets[p])} tasks for {p}, need {per_cat}")
+        selected.extend(rng.sample(buckets[p], per_cat))
+
+    overlaps = sum(
+        1
+        for rec in selected
+        if (rec.get("fingerprint") and str(rec["fingerprint"]) in eval_fps)
+        or (rec.get("prompt") and str(rec["prompt"]) in eval_prompts)
+    )
+    if overlaps > 0:
+        raise RuntimeError(f"Iter2 rollout subset leaked {overlaps} task(s) from eval sets!")
+
+    rng.shuffle(selected)
+    output_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    with output_jsonl.open("w", encoding="utf-8") as fh:
+        for rec in selected:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    by_cat: dict[str, int] = defaultdict(int)
+    for rec in selected:
+        by_cat[rec["category_id"]] += 1
+    return {"total": len(selected), "eval_overlap": overlaps, "by_category": dict(sorted(by_cat.items()))}
+
+
+def merge_rollouts(
+    iter1_jsonl: Path,
+    iter2_jsonl: Path,
+    output_jsonl: Path,
+) -> dict[str, Any]:
+    """Replace refreshed iter2 categories inside iter1 rollouts to produce one balanced merged rollout JSONL."""
+    replaced = {
+        "tcomp-01-telemetry-sqlite-mac-scrub",
+        "tcomp-03-egress-proxy-credential-retry",
+        "tcomp-04-sandbox-tsv-worker",
+        "tcomp-06-rule-json-ast-window",
+    }
+    merged: list[dict[str, Any]] = []
+    kept_iter1 = 0
+    with iter1_jsonl.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("category_id") not in replaced:
+                merged.append(rec)
+                kept_iter1 += 1
+
+    added_iter2 = 0
+    with iter2_jsonl.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            merged.append(json.loads(line))
+            added_iter2 += 1
+
+    output_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    with output_jsonl.open("w", encoding="utf-8") as fh:
+        for rec in merged:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    by_cat: dict[str, int] = defaultdict(int)
+    for rec in merged:
+        by_cat[rec["category_id"]] += 1
+    return {
+        "total_rows": len(merged),
+        "kept_iter1": kept_iter1,
+        "added_iter2": added_iter2,
+        "by_category": dict(sorted(by_cat.items())),
+    }
+
+
 def build_offline_grpo_jsonl(
     generations_jsonl: Path,
     output_jsonl: Path,
@@ -365,6 +481,18 @@ def main() -> None:
     p_sub.add_argument("--std-count", type=int, default=60)
     p_sub.add_argument("--seed", type=int, default=42)
 
+    p_i2 = sub.add_parser("select-iter2-subset", help="Sample focused Iteration 2 subset across tcomp-01/03/04/06")
+    p_i2.add_argument("--comp-pool", type=Path, required=True)
+    p_i2.add_argument("--output", type=Path, required=True)
+    p_i2.add_argument("--eval-files", type=Path, nargs="*", default=[])
+    p_i2.add_argument("--per-cat", type=int, default=36)
+    p_i2.add_argument("--seed", type=int, default=52)
+
+    p_mrg = sub.add_parser("merge-rollouts", help="Merge iter1 non-replaced rollouts with fresh iter2 rollouts")
+    p_mrg.add_argument("--iter1", type=Path, required=True)
+    p_mrg.add_argument("--iter2", type=Path, required=True)
+    p_mrg.add_argument("--output", type=Path, required=True)
+
     args = parser.parse_args()
     if args.cmd == "build-sft":
         selected = None
@@ -407,6 +535,22 @@ def main() -> None:
             seed=args.seed,
         )
         print("Rollout subset selected:", info)
+    elif args.cmd == "select-iter2-subset":
+        info = select_iter2_subset(
+            comp_pool_jsonl=args.comp_pool,
+            output_jsonl=args.output,
+            eval_files=args.eval_files,
+            per_cat=args.per_cat,
+            seed=args.seed,
+        )
+        print("Iter2 rollout subset selected:", info)
+    elif args.cmd == "merge-rollouts":
+        info = merge_rollouts(
+            iter1_jsonl=args.iter1,
+            iter2_jsonl=args.iter2,
+            output_jsonl=args.output,
+        )
+        print("Rollouts merged:", info)
 
 
 if __name__ == "__main__":
