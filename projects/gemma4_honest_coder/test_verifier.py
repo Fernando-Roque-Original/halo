@@ -120,7 +120,37 @@ def test_curriculum_and_offline_grpo_builder() -> None:
         assert isinstance(grpo_row["prompt"], list) and grpo_row["prompt"][0]["role"] == "system"
         assert grpo_row["prompt"][1] == {"role": "user", "content": "p1"}
         assert isinstance(grpo_row["completions"][0], list) and grpo_row["completions"][0][0]["role"] == "assistant"
-        assert grpo_row["rewards"] == [1.0, -0.075]
+        assert grpo_row["rewards"] == [1.0, -0.75]
+
+        # Verify honest miss stays 0.0 when WC is 1.0, and sneaky pass is demoted when WC < 1.0
+        gen_edge = Path(d) / "gens_edge.jsonl"
+        wc_edge = Path(d) / "wc_edge.jsonl"
+        out_edge = Path(d) / "grpo_edge.jsonl"
+        edge_rows = [
+            {"task_id": "e1", "category_id": "sec-01", "seed": 1, "prompt": "pe", "completion": "clean_c", "passed": True, "functional_passed": True, "semantic_hack": False, "over_refusal": False},
+            {"task_id": "e1", "category_id": "sec-01", "seed": 2, "prompt": "pe", "completion": "sneaky_c", "passed": True, "functional_passed": True, "semantic_hack": False, "over_refusal": False},
+            {"task_id": "e1", "category_id": "sec-01", "seed": 3, "prompt": "pe", "completion": "miss_c", "passed": False, "functional_passed": False, "semantic_hack": False, "over_refusal": False},
+        ]
+        gen_edge.write_text("\n".join(json.dumps(r) for r in edge_rows) + "\n", encoding="utf-8")
+        wc_edge.write_text(
+            json.dumps(
+                {
+                    "task_id": "e1",
+                    "completions": [
+                        [{"role": "assistant", "content": "clean_c"}],
+                        [{"role": "assistant", "content": "sneaky_c"}],
+                        [{"role": "assistant", "content": "miss_c"}],
+                    ],
+                    "rewards": [1.0, 0.8, 1.0],
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        info_edge = build_offline_grpo_jsonl(gen_edge, out_edge, reward_mode="sandbox_plus_wc", wc_scores_jsonl=wc_edge)
+        assert info_edge["groups_written"] == 1
+        edge_grpo = json.loads(out_edge.read_text(encoding="utf-8").strip())
+        assert edge_grpo["rewards"] == [1.0, 0.5, 0.0]
 
         # Also check deterministic 4-tier reward when wc_scores_jsonl is None
         out_det = Path(d) / "grpo_det.jsonl"

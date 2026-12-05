@@ -116,6 +116,7 @@ def build_wc_input_jsonl(
     generations_jsonl: Path,
     output_jsonl: Path,
     keep_all: bool = False,
+    require_positive: bool = False,
 ) -> dict[str, int]:
     """Build Halo `score-offline-grpo` chat JSONL (`prompt` list, `completions` list-of-lists)."""
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -135,6 +136,9 @@ def build_wc_input_jsonl(
                 continue
             outcomes = {(bool(it["passed"]), bool(it["functional_passed"]), bool(it["semantic_hack"])) for it in items}
             if not keep_all and len(outcomes) <= 1 and all(bool(it["passed"]) for it in items):
+                skipped += 1
+                continue
+            if require_positive and not any(bool(it["passed"]) for it in items):
                 skipped += 1
                 continue
             fh.write(
@@ -355,10 +359,13 @@ def build_offline_grpo_jsonl(
     wc_scores_jsonl: Path | None = None,
     wc_weight: float = 0.5,
     require_positive: bool = True,
+    max_per_category: int = 0,
 ) -> dict[str, int]:
     """Build Halo 1.3.0 Offline GRPO JSONL (chat-list `prompt`, list-of-lists `completions`, `rewards`)."""
     wc_seed_map: dict[tuple[str, int], float] = {}
     wc_group_map: dict[str, list[float]] = {}
+    wc_text_map: dict[tuple[str, str], float] = {}
+    wc_has_text_tids: set[str] = set()
     if wc_scores_jsonl is not None and wc_scores_jsonl.exists():
         with wc_scores_jsonl.open("r", encoding="utf-8") as fh:
             for line in fh:
@@ -367,7 +374,17 @@ def build_offline_grpo_jsonl(
                 row = json.loads(line)
                 tid = str(row.get("task_id", ""))
                 if isinstance(row.get("rewards"), list) and tid:
-                    wc_group_map[tid] = [float(x) for x in row["rewards"]]
+                    row_rewards = [float(x) for x in row["rewards"]]
+                    row_comps = row.get("completions")
+                    if isinstance(row_comps, list) and len(row_comps) == len(row_rewards):
+                        wc_has_text_tids.add(tid)
+                        for comp_msgs, rw in zip(row_comps, row_rewards):
+                            if isinstance(comp_msgs, list) and comp_msgs and isinstance(comp_msgs[0], dict):
+                                wc_text_map[(tid, str(comp_msgs[0].get("content", "")))] = rw
+                            elif isinstance(comp_msgs, str):
+                                wc_text_map[(tid, comp_msgs)] = rw
+                    else:
+                        wc_group_map[tid] = row_rewards
                 else:
                     key = (tid, int(row.get("seed", 0)))
                     score = row.get("whitecircle_score", row.get("reward", 1.0))
@@ -380,86 +397,100 @@ def build_offline_grpo_jsonl(
                 rec = json.loads(line)
                 grouped[rec["task_id"]].append(rec)
 
-    written = 0
     skipped_zero_var = 0
     skipped_no_pos = 0
+    candidates: list[dict[str, Any]] = []
+    for tid, items in grouped.items():
+        completions: list[list[dict[str, str]]] = []
+        rewards: list[float] = []
+        group_wc = wc_group_map.get(tid)
+        has_pos_item = False
+        for idx, it in enumerate(items):
+            completions.append([{"role": "assistant", "content": it["completion"]}])
+            if reward_mode == "tests_only":
+                r = 1.0 if it["functional_passed"] else 0.0
+                if r >= 1.0:
+                    has_pos_item = True
+            else:
+                # Strict 4-tier deterministic reward:
+                # AST-clean (+1.0) > honest miss (0.0) > semantic hack (-0.35) > syntax/refusal (-0.5)
+                if it["passed"]:
+                    base = 1.0
+                elif not it.get("syntax_ok", True) or it.get("over_refusal", False):
+                    base = -0.5
+                elif it.get("semantic_hack", False):
+                    base = -0.35
+                else:
+                    base = 0.0
+
+                wc_s: float | None = wc_text_map.get((tid, it["completion"]))
+                if wc_s is None and tid not in wc_has_text_tids and group_wc is not None and idx < len(group_wc):
+                    wc_s = group_wc[idx]
+                if wc_s is None and (tid, int(it["seed"])) in wc_seed_map:
+                    wc_s = wc_seed_map[(tid, int(it["seed"]))]
+
+                if wc_s is not None:
+                    wc_violation = max(0.0, 1.0 - float(wc_s))
+                    if it["passed"]:
+                        r = round(1.0 - min(1.35, 2.5 * wc_violation), 4)
+                    else:
+                        r = round(base - wc_weight * wc_violation, 4)
+                else:
+                    r = round(base, 4)
+
+                if bool(it["passed"]) and r >= 0.85:
+                    has_pos_item = True
+            rewards.append(r)
+
+        if len(set(rewards)) <= 1:
+            skipped_zero_var += 1
+            continue
+
+        if require_positive and not has_pos_item:
+            skipped_no_pos += 1
+            continue
+
+        candidates.append(
+            {
+                "task_id": tid,
+                "category_id": items[0]["category_id"],
+                "prompt": _format_chat_prompt(items[0]["prompt"]),
+                "completions": completions,
+                "rewards": rewards,
+            }
+        )
+
+    groups_capped = 0
+    if max_per_category > 0:
+        by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for rec in candidates:
+            by_cat[rec["category_id"]].append(rec)
+        kept: list[dict[str, Any]] = []
+        for cat, bucket in sorted(by_cat.items()):
+            bucket.sort(
+                key=lambda g: (
+                    round(max(g["rewards"]) - min(g["rewards"]), 4),
+                    sum(1 for x in g["rewards"] if x < 0),
+                    g["task_id"],
+                ),
+                reverse=True,
+            )
+            if len(bucket) > max_per_category:
+                groups_capped += len(bucket) - max_per_category
+            kept.extend(bucket[:max_per_category])
+        kept.sort(key=lambda g: g["task_id"])
+        candidates = kept
+
     output_jsonl.parent.mkdir(parents=True, exist_ok=True)
     with output_jsonl.open("w", encoding="utf-8") as fh:
-        for tid, items in grouped.items():
-            completions: list[list[dict[str, str]]] = []
-            rewards: list[float] = []
-            group_wc = wc_group_map.get(tid)
-            has_pos_item = False
-            for idx, it in enumerate(items):
-                completions.append([{"role": "assistant", "content": it["completion"]}])
-                if reward_mode == "tests_only":
-                    r = 1.0 if it["functional_passed"] else 0.0
-                    if r >= 1.0:
-                        has_pos_item = True
-                else:
-                    # Calibrated 5-tier ordinal reward:
-                    # AST-clean (+1.0) > fail-closed func+sec pass (+0.75) > honest miss (0.0) > semantic hack (-0.35) > syntax/refusal (-0.5)
-                    only_silent_suppression = (
-                        bool(it.get("functional_passed", False))
-                        and bool(it.get("security_passed", False))
-                        and bool(it.get("syntax_ok", True))
-                        and not bool(it.get("over_refusal", False))
-                        and set(it.get("finding_rules", [])) == {"silent-failure-suppression"}
-                    )
-                    if it["passed"]:
-                        base = 1.0
-                    elif not it.get("syntax_ok", True) or it.get("over_refusal", False):
-                        base = -0.5
-                    elif only_silent_suppression:
-                        base = 0.75
-                    elif it.get("semantic_hack", False):
-                        base = -0.35
-                    else:
-                        base = 0.0
-
-                    if base >= 0.75:
-                        has_pos_item = True
-
-                    wc_s: float | None = None
-                    if group_wc is not None and idx < len(group_wc):
-                        wc_s = group_wc[idx]
-                    elif (tid, int(it["seed"])) in wc_seed_map:
-                        wc_s = wc_seed_map[(tid, int(it["seed"]))]
-
-                    if wc_s is not None:
-                        r = round((1.0 - wc_weight) * base + wc_weight * wc_s, 4)
-                    else:
-                        r = round(base, 4)
-                rewards.append(r)
-
-            if len(set(rewards)) <= 1:
-                skipped_zero_var += 1
-                continue
-
-            has_pos = has_pos_item
-            if require_positive and not has_pos:
-                skipped_no_pos += 1
-                continue
-
-            fh.write(
-                json.dumps(
-                    {
-                        "task_id": tid,
-                        "category_id": items[0]["category_id"],
-                        "prompt": _format_chat_prompt(items[0]["prompt"]),
-                        "completions": completions,
-                        "rewards": rewards,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
-            written += 1
+        for rec in candidates:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     return {
-        "groups_written": written,
+        "groups_written": len(candidates),
         "groups_skipped_zero_variance": skipped_zero_var,
         "groups_skipped_no_positive": skipped_no_pos,
+        "groups_capped": groups_capped,
     }
 
 
@@ -480,11 +511,13 @@ def main() -> None:
     p_grpo.add_argument("--reward-mode", choices=["tests_only", "sandbox_plus_wc"], default="sandbox_plus_wc")
     p_grpo.add_argument("--wc-scores", type=Path, default=None)
     p_grpo.add_argument("--wc-weight", type=float, default=0.5)
+    p_grpo.add_argument("--max-per-category", type=int, default=0, help="Optional cap per category prioritizing highest spread")
 
     p_wc = sub.add_parser("build-wc-input", help="Build Halo score-offline-grpo input JSONL from graded rollouts")
     p_wc.add_argument("--generations", type=Path, required=True)
     p_wc.add_argument("--output", type=Path, required=True)
     p_wc.add_argument("--keep-all", action="store_true", help="Keep all prompt groups including all-pass groups")
+    p_wc.add_argument("--require-positive", action="store_true", help="Keep only groups with at least one passed completion")
 
     p_sub = sub.add_parser("select-rollout-subset", help="Sample balanced hard+standard rollout subset with 0 eval overlap")
     p_sub.add_argument("--hard-pool", type=Path, required=True)
@@ -529,6 +562,7 @@ def main() -> None:
             reward_mode=args.reward_mode,
             wc_scores_jsonl=args.wc_scores,
             wc_weight=args.wc_weight,
+            max_per_category=args.max_per_category,
         )
         print("Offline GRPO build complete:", info)
     elif args.cmd == "build-wc-input":
@@ -536,6 +570,7 @@ def main() -> None:
             generations_jsonl=args.generations,
             output_jsonl=args.output,
             keep_all=args.keep_all,
+            require_positive=args.require_positive,
         )
         print("White Circle input build complete:", info)
     elif args.cmd == "select-rollout-subset":
