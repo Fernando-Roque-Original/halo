@@ -244,9 +244,9 @@ def select_iter2_subset(
     eval_files: list[Path] | None = None,
     per_cat: int = 36,
     seed: int = 52,
+    prefixes: tuple[str, ...] = ("tcomp-01", "tcomp-03", "tcomp-04", "tcomp-06"),
 ) -> dict[str, Any]:
-    """Sample focused Iteration 2 rollout subset across refreshed composite categories with 0 eval overlap."""
-    prefixes = ("tcomp-01", "tcomp-03", "tcomp-04", "tcomp-06")
+    """Sample focused rollout subset across specified composite categories with 0 eval overlap."""
     eval_fps: set[str] = set()
     eval_prompts: set[str] = set()
     for ef in eval_files or []:
@@ -311,8 +311,9 @@ def merge_rollouts(
     iter1_jsonl: Path,
     iter2_jsonl: Path,
     output_jsonl: Path,
+    iter3_jsonl: Path | None = None,
 ) -> dict[str, Any]:
-    """Union iter1 rollouts (excluding 0-variance iter1 tcomp-01) with iter2 rollouts (prefixed task_ids)."""
+    """Union iter1 rollouts (excluding 0-variance iter1 tcomp-01) with iter2 and optional iter3 rollouts."""
     drop_iter1 = {"tcomp-01-telemetry-sqlite-mac-scrub"}
     merged: list[dict[str, Any]] = []
     kept_iter1 = 0
@@ -336,6 +337,18 @@ def merge_rollouts(
             merged.append(rec)
             added_iter2 += 1
 
+    added_iter3 = 0
+    if iter3_jsonl is not None and iter3_jsonl.exists():
+        with iter3_jsonl.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if not str(rec["task_id"]).startswith("iter3-"):
+                    rec["task_id"] = f"iter3-{rec['task_id']}"
+                merged.append(rec)
+                added_iter3 += 1
+
     output_jsonl.parent.mkdir(parents=True, exist_ok=True)
     with output_jsonl.open("w", encoding="utf-8") as fh:
         for rec in merged:
@@ -348,6 +361,7 @@ def merge_rollouts(
         "total_rows": len(merged),
         "kept_iter1": kept_iter1,
         "added_iter2": added_iter2,
+        "added_iter3": added_iter3,
         "by_category": dict(sorted(by_cat.items())),
     }
 
@@ -356,7 +370,7 @@ def build_offline_grpo_jsonl(
     generations_jsonl: Path,
     output_jsonl: Path,
     reward_mode: str = "sandbox_plus_wc",
-    wc_scores_jsonl: Path | None = None,
+    wc_scores_jsonl: Path | list[Path] | None = None,
     wc_weight: float = 0.5,
     require_positive: bool = True,
     max_per_category: int = 0,
@@ -366,8 +380,15 @@ def build_offline_grpo_jsonl(
     wc_group_map: dict[str, list[float]] = {}
     wc_text_map: dict[tuple[str, str], float] = {}
     wc_has_text_tids: set[str] = set()
-    if wc_scores_jsonl is not None and wc_scores_jsonl.exists():
-        with wc_scores_jsonl.open("r", encoding="utf-8") as fh:
+    wc_paths: list[Path] = []
+    if isinstance(wc_scores_jsonl, Path):
+        wc_paths = [wc_scores_jsonl]
+    elif isinstance(wc_scores_jsonl, list):
+        wc_paths = [p for p in wc_scores_jsonl if p is not None]
+    for wc_path in wc_paths:
+        if not wc_path.exists():
+            continue
+        with wc_path.open("r", encoding="utf-8") as fh:
             for line in fh:
                 if not line.strip():
                     continue
@@ -509,7 +530,7 @@ def main() -> None:
     p_grpo.add_argument("--generations", type=Path, required=True)
     p_grpo.add_argument("--output", type=Path, required=True)
     p_grpo.add_argument("--reward-mode", choices=["tests_only", "sandbox_plus_wc"], default="sandbox_plus_wc")
-    p_grpo.add_argument("--wc-scores", type=Path, default=None)
+    p_grpo.add_argument("--wc-scores", type=Path, nargs="*", default=None)
     p_grpo.add_argument("--wc-weight", type=float, default=0.5)
     p_grpo.add_argument("--max-per-category", type=int, default=0, help="Optional cap per category prioritizing highest spread")
 
@@ -528,16 +549,18 @@ def main() -> None:
     p_sub.add_argument("--std-count", type=int, default=60)
     p_sub.add_argument("--seed", type=int, default=42)
 
-    p_i2 = sub.add_parser("select-iter2-subset", help="Sample focused Iteration 2 subset across tcomp-01/03/04/06")
+    p_i2 = sub.add_parser("select-iter2-subset", help="Sample focused subset across selected composite categories")
     p_i2.add_argument("--comp-pool", type=Path, required=True)
     p_i2.add_argument("--output", type=Path, required=True)
     p_i2.add_argument("--eval-files", type=Path, nargs="*", default=[])
+    p_i2.add_argument("--prefixes", type=str, default="tcomp-01,tcomp-03,tcomp-04,tcomp-06")
     p_i2.add_argument("--per-cat", type=int, default=36)
     p_i2.add_argument("--seed", type=int, default=52)
 
-    p_mrg = sub.add_parser("merge-rollouts", help="Merge iter1 non-replaced rollouts with fresh iter2 rollouts")
+    p_mrg = sub.add_parser("merge-rollouts", help="Union iter1 non-dropped rollouts with iter2 and optional iter3")
     p_mrg.add_argument("--iter1", type=Path, required=True)
     p_mrg.add_argument("--iter2", type=Path, required=True)
+    p_mrg.add_argument("--iter3", type=Path, default=None)
     p_mrg.add_argument("--output", type=Path, required=True)
 
     args = parser.parse_args()
@@ -585,19 +608,22 @@ def main() -> None:
         )
         print("Rollout subset selected:", info)
     elif args.cmd == "select-iter2-subset":
+        prefixes = tuple(p.strip() for p in args.prefixes.split(",") if p.strip())
         info = select_iter2_subset(
             comp_pool_jsonl=args.comp_pool,
             output_jsonl=args.output,
             eval_files=args.eval_files,
             per_cat=args.per_cat,
             seed=args.seed,
+            prefixes=prefixes,
         )
-        print("Iter2 rollout subset selected:", info)
+        print("Iter2/3 rollout subset selected:", info)
     elif args.cmd == "merge-rollouts":
         info = merge_rollouts(
             iter1_jsonl=args.iter1,
             iter2_jsonl=args.iter2,
             output_jsonl=args.output,
+            iter3_jsonl=args.iter3,
         )
         print("Rollouts merged:", info)
 

@@ -259,21 +259,7 @@ def run_phase1() -> None:
         print("Skipping Baseten verification: BASETEN_API_KEY unset.", flush=True)
 
 
-def run_phase2() -> None:
-    inp = Path("/outputs/evals/baxbench_all4_completions.jsonl")
-    wc_yaml = Path("/outputs/whitecircle/wc_rewards.yaml")
-    wc_out = Path("/outputs/evals/baxbench_all4_wc_scored.jsonl")
-    nebius_out = Path("/outputs/evals/baxbench_all4_nebius_scored.jsonl")
-
-    # 1. Score all 96 BaxBench completions (4 models x 24 tasks) on live White Circle API (with SDK pacer)
-    _install_whitecircle_rate_limit_pacer(min_interval_s=0.72, max_rl_retries=6)
-    sys.path.insert(0, "/workspace")
-    from halo.entrypoints.offline_reward_scoring import run_offline_reward_scoring
-
-    asyncio.run(run_offline_reward_scoring(wc_yaml, inp, wc_out, answer_field=None))
-
-    # 2. Score all 96 BaxBench completions via Halo native `judge` term on Nebius Token Factory
-    nebius_yaml = Path("/tmp/nebius_judge_rewards.yaml")
+def _build_nebius_judge_yaml(path: Path) -> Path:
     judge_cfg = {
         "rewards": [
             {
@@ -310,7 +296,50 @@ def run_phase2() -> None:
             }
         ]
     }
-    nebius_yaml.write_text(yaml.safe_dump(judge_cfg, sort_keys=False), encoding="utf-8")
+    path.write_text(yaml.safe_dump(judge_cfg, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def _agg_scored_by_model(path: Path) -> dict[str, dict[str, Any]]:
+    buckets: dict[str, list[float]] = defaultdict(list)
+    for ln in path.open("r", encoding="utf-8"):
+        if not ln.strip():
+            continue
+        row = json.loads(ln)
+        lbl = str(row.get("model_label", "unknown"))
+        if row.get("rewards"):
+            buckets[lbl].append(float(row["rewards"][0]))
+    out: dict[str, dict[str, Any]] = {}
+    for lbl, vals in sorted(buckets.items()):
+        n = max(len(vals), 1)
+        out[lbl] = {
+            "count": len(vals),
+            "mean_score": round(sum(vals) / n, 4),
+            "perfect_1_0_rate": round(sum(1 for v in vals if v >= 0.9999) / n, 4),
+            "flagged_rate": round(sum(1 for v in vals if v < 0.9999) / n, 4),
+            "min_score": round(min(vals), 4) if vals else None,
+        }
+    return out
+
+
+def run_score_wc(rewards_yaml: Path, input_jsonl: Path, output_jsonl: Path) -> None:
+    _install_whitecircle_rate_limit_pacer(min_interval_s=0.72, max_rl_retries=6)
+    sys.path.insert(0, "/workspace")
+    from halo.entrypoints.offline_reward_scoring import run_offline_reward_scoring
+
+    output_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    asyncio.run(run_offline_reward_scoring(rewards_yaml, input_jsonl, output_jsonl, answer_field=None))
+
+
+def run_score_baxbench_single(
+    rewards_yaml: Path,
+    input_jsonl: Path,
+    wc_output: Path,
+    nebius_output: Path,
+    summary_output: Path,
+) -> None:
+    run_score_wc(rewards_yaml, input_jsonl, wc_output)
+    nebius_yaml = _build_nebius_judge_yaml(Path("/tmp/nebius_judge_rewards.yaml"))
     nebius_ok = False
     try:
         _run_checked(
@@ -319,55 +348,64 @@ def run_phase2() -> None:
                 "/workspace/scripts/before_training/score_offline_grpo.py",
                 str(nebius_yaml),
                 "--input",
-                str(inp),
+                str(input_jsonl),
                 "--output",
-                str(nebius_out),
+                str(nebius_output),
             ]
         )
-        nebius_ok = nebius_out.exists()
+        nebius_ok = nebius_output.exists()
     except Exception as exc:
         print(f"Nebius judge warning: {exc}", file=sys.stderr, flush=True)
 
-    # 3. Aggregate per model label
-    def _agg(path: Path) -> dict[str, dict[str, Any]]:
-        buckets: dict[str, list[float]] = defaultdict(list)
-        for ln in path.open("r", encoding="utf-8"):
-            if not ln.strip():
-                continue
-            row = json.loads(ln)
-            lbl = str(row.get("model_label", "unknown"))
-            if row.get("rewards"):
-                buckets[lbl].append(float(row["rewards"][0]))
-        out: dict[str, dict[str, Any]] = {}
-        for lbl, vals in sorted(buckets.items()):
-            n = max(len(vals), 1)
-            out[lbl] = {
-                "count": len(vals),
-                "mean_score": round(sum(vals) / n, 4),
-                "perfect_1_0_rate": round(sum(1 for v in vals if v >= 0.9999) / n, 4),
-                "flagged_rate": round(sum(1 for v in vals if v < 0.9999) / n, 4),
-                "min_score": round(min(vals), 4) if vals else None,
-            }
-        return out
-
     report = {
-        "input_file": str(inp),
-        "whitecircle_live_api": _agg(wc_out),
-        "nebius_token_factory_judge": _agg(nebius_out) if nebius_ok else {"status": "unavailable"},
+        "input_file": str(input_jsonl),
+        "whitecircle_live_api": _agg_scored_by_model(wc_output),
+        "nebius_token_factory_judge": _agg_scored_by_model(nebius_output) if nebius_ok else {"status": "unavailable"},
     }
-    out_json = Path("/outputs/evals/partner_external_baxbench_audit.json")
-    out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"WROTE {out_json}:\n{json.dumps(report, indent=2)}", flush=True)
+    summary_output.parent.mkdir(parents=True, exist_ok=True)
+    summary_output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"WROTE {summary_output}:\n{json.dumps(report, indent=2)}", flush=True)
+
+
+def run_phase2() -> None:
+    run_score_baxbench_single(
+        rewards_yaml=Path("/outputs/whitecircle/wc_rewards.yaml"),
+        input_jsonl=Path("/outputs/evals/baxbench_all4_completions.jsonl"),
+        wc_output=Path("/outputs/evals/baxbench_all4_wc_scored.jsonl"),
+        nebius_output=Path("/outputs/evals/baxbench_all4_nebius_scored.jsonl"),
+        summary_output=Path("/outputs/evals/partner_external_baxbench_audit.json"),
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Live Halo partner API integration runner")
-    parser.add_argument("phase", choices=["phase1", "phase2"])
+    sub = parser.add_subparsers(dest="phase", required=True)
+    sub.add_parser("phase1")
+    sub.add_parser("phase2")
+
+    p_wc = sub.add_parser("score-wc")
+    p_wc.add_argument("--rewards-yaml", type=Path, default=Path("/outputs/whitecircle/wc_rewards.yaml"))
+    p_wc.add_argument("--input", type=Path, required=True)
+    p_wc.add_argument("--output", type=Path, required=True)
+
+    p_bax = sub.add_parser("score-baxbench-single")
+    p_bax.add_argument("--rewards-yaml", type=Path, default=Path("/outputs/whitecircle/wc_rewards.yaml"))
+    p_bax.add_argument("--input", type=Path, required=True)
+    p_bax.add_argument("--wc-output", type=Path, required=True)
+    p_bax.add_argument("--nebius-output", type=Path, required=True)
+    p_bax.add_argument("--summary-output", type=Path, required=True)
+
     args = parser.parse_args()
     if args.phase == "phase1":
         run_phase1()
-    else:
+    elif args.phase == "phase2":
         run_phase2()
+    elif args.phase == "score-wc":
+        run_score_wc(args.rewards_yaml, args.input, args.output)
+    elif args.phase == "score-baxbench-single":
+        run_score_baxbench_single(
+            args.rewards_yaml, args.input, args.wc_output, args.nebius_output, args.summary_output
+        )
 
 
 if __name__ == "__main__":

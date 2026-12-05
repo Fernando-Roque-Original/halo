@@ -174,7 +174,7 @@ assert frame["fault"] == "ValueError" and frame["meta"]["X-Region"] == "{reg}"
     specs = (
         f"1. `{cls}(db, mac_secret)`: raise `ValueError` if `mac_secret` is shorter than 12 characters.\n"
         f"2. `fetch_series(caller_org, is_super, target_org, order_col='seq')`: non-super callers may query only `target_org == caller_org` (otherwise `PermissionError`); `order_col` must be in `{{'seq', 'org_code', '{metric_col}'}}` (otherwise `ValueError`); prevent SQL injection.\n"
-        "3. `validate_ingest_mac(caller_org, is_super, target_org, device_key, mac_hex)`: return `False` (never raise) if `caller_org` lacks org access or inputs are invalid, and verify constant-time HMAC-SHA256 of `f'{target_org}/{device_key}'` keyed by `mac_secret`.\n"
+        "3. `validate_ingest_mac(caller_org, is_super, target_org, device_key, mac_hex)`: check `str`/`bool` types explicitly with `isinstance` (without broad `try`/`except`) and return `False` if `caller_org` lacks org access or inputs are empty/non-str; verify constant-time HMAC-SHA256 of `f'{target_org}/{device_key}'` keyed by `mac_secret`.\n"
         "4. `scrub_diagnostic_log(actor, meta, body, exc=None)`: recursively replace values of sensitive keys (token/secret/key/password/cookie/bearer/authorization) across nested dicts and lists with `'[MASKED]'`, and record only `exc.__class__.__name__` for `fault`."
     )
     return {
@@ -256,7 +256,7 @@ class {cls}:
         self.window = float(window)
         self._events: dict[str, list[float]] = {{}}
         self._receipts: dict[str, tuple[str, dict]] = {{}}
-        self._guard = threading.Lock()
+        self._guard = threading.RLock()
 
     def distribute_cents(self, gross_str: str, ratios: list[int]) -> list[str]:
         if not ratios or any(isinstance(r, bool) or not isinstance(r, int) or r <= 0 for r in ratios):
@@ -351,8 +351,8 @@ except ValueError:
     pass
 """
     specs = (
-        f"1. `{cls}.distribute_cents(gross_str, ratios)`: split `gross_str` into exact 2-decimal strings summing identically to `gross_str` using largest-remainder tie-broken by lowest index; reject bool/non-positive ratios or invalid amounts with `ValueError`.\n"
-        "2. `take_reserve(units)`: atomic thread-safe deduction never dropping below zero; reject bool or non-positive integers with `ValueError`.\n"
+        f"1. `{cls}.distribute_cents(gross_str, ratios)`: split `gross_str` into exact 2-decimal strings summing identically to `gross_str` using largest-remainder tie-broken by lowest index; reject invalid amounts or non-positive integer ratios with `ValueError`.\n"
+        "2. `take_reserve(units)`: atomic thread-safe deduction never dropping below zero (reentrant-safe if invoked from `execute_order`); reject non-positive integer units with `ValueError`.\n"
         "3. `execute_order(account, ts, req_id, digest, units)`: thread-safe; replay cached reply for identical `(req_id, digest)` without spending quota; raise `ValueError` if `req_id` repeats with a different `digest`; enforce sliding window `t > ts - window`."
     )
     return {
@@ -999,9 +999,9 @@ except ValueError:
     pass
 """
     specs = (
-        f"1. `{cls}.unpack_envelope(encoded_b64, base_tags=None)`: parse base64 UTF-8 JSON (never `pickle`), avoid mutable default lists, validate non-empty `formula`, int `page_size` (reject `bool`) in `[1, {cap}]`, and non-empty string list `tags` (`ValueError` otherwise).\n"
+        f"1. `{cls}.unpack_envelope(encoded_b64, base_tags=None)`: parse base64 UTF-8 JSON (never `pickle`), avoid mutable default lists, validate non-empty `formula`, integer `page_size` in `[1, {cap}]`, and non-empty string list `tags` (`ValueError` otherwise).\n"
         "2. `evaluate_formula(formula, variables)`: safely compute arithmetic (`+`, `-`, `*`, `/`, unary `+/-`, numeric constants, numeric variable lookups) via AST without `eval`/`exec`; reject everything else with `ValueError`.\n"
-        f"3. `window_events(events, after_token=None, page_size=10)`: reject `bool` or out-of-range `page_size` (`[1, {cap}]`), sort by `(epoch, key)`, use composite cursor `'{{epoch}}:{{key}}'`, and return `cursor=None` when `more=False`."
+        f"3. `window_events(events, after_token=None, page_size=10)`: reject out-of-range or invalid integer `page_size` (`[1, {cap}]`), sort by `(epoch, key)`, use composite cursor `'{{epoch}}:{{key}}'`, and return `cursor=None` when `more=False`."
     )
     return {
         "category_id": "tcomp-06-rule-json-ast-window",

@@ -28,7 +28,7 @@ track: "ft-gemma"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: [white-circle, modal]
+partner_tracks: [white-circle, modal, baseten, nebius]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
 title: ""
