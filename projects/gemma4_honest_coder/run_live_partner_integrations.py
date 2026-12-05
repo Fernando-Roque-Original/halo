@@ -284,6 +284,7 @@ def run_phase2() -> None:
                 "api_key_env": "NEBIUS_API_KEY",
                 "model": "google/gemma-3-27b-it",
                 "reasoning_effort": None,
+                "include_reference": False,
                 "structured_output": False,
                 "max_concurrency": 8,
                 "request_timeout": 90,
