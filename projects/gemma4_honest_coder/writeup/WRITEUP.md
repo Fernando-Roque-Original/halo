@@ -4,7 +4,7 @@
 - **Partner tracks:** `[white-circle, modal, baseten, nebius]`
 - **Base model:** `google/gemma-4-26B-A4B-it`
 - **Halo base commit:** `37fee13fca39a47b7ee4d3b357ec468f66b514ff` (Halo 1.3.0)
-- **Verified Day 5 commit:** `0c102b94` (`0c102b948c8167e70aeaee025fa00580f67e5cd3`)
+- **Verified Day 5–6 commits:** `0c102b94` (Day 5) & `8a3f9528`+ (Day 6 Iteration 3 & fresh seed `202612`)
 - **Team lead:** `@Fernando-Roque-Original`
 - **Collaborator:** `@Aulo007`
 - **Interactive Exploit Replay Arena (Zero-RCE):** `[TBD — insert public zero-sign-in HuggingFace Space URL prior to final submission]`
@@ -50,6 +50,7 @@ We constructed and cryptographically froze our external OOD benchmark slice from
 | Exact / Normalized matches vs `sft_train_day4` (3,334 rows) | **0 / 0 (0%)** | `audit_contamination.py` |
 | 5-gram & 8-gram Jaccard vs `sft_train_day4` | **0.000000** | Zero n-gram, `task_id`, scenario, or fingerprint overlap |
 | Max 5-gram overlap (`train_composite` `tcomp-01..06` vs `eval_hard_v2` `hard-01..06`) | **0.0815** | Strictly below `0.50` contamination threshold |
+| Day 6 `iter3` (`train_composites_iter3.jsonl`, 378 rows vs 176 eval rows) | **0 / 0** exact/norm; max 5-gram **0.0559**, 8-gram **0.0153** | `iter3_contamination_audit.json` (`PASS`, `0%` contamination) |
 
 ### 2.3 Seven Surgical White Circle Policies & Live Calibration
 
@@ -76,30 +77,31 @@ Rather than coarse safety prompts that trigger false refusals on security engine
 
 ---
 
-## 3. Verified Day 5 Results (`0c102b94` + HF Bucket)
+## 3. Verified Day 5–6 Results (`0c102b94` → `8a3f9528`+ & HF Bucket)
 
-Every metric below is reported verbatim from verified Day 4–5 runs (commit `0c102b94` and synchronized HF bucket artifacts). Unmeasured cells and planned Day 6 Iteration 3 runs are marked explicitly as `TBD — Day 6`.
+Every metric below is reported verbatim from verified Day 4–6 runs (`eval_hard_v2.jsonl`, fresh unseen `procedural-seed 202612`, held-out BaxBench Python, and live partner APIs). Unmeasured items (e.g., BaxBench live `bwrap` HTTP runtime and Modal execution) remain marked explicitly as `TBD — Day 7`.
 
 ### 3.1 Causal Ablation Matrix
 
-| Model / Causal Arm | Procedural OOD (`N=288`) & Category Highlights | BaxBench Python (24 held-out tasks) & White Circle Live Audit | General Check (`16` exact) | Anti-Over-Refusal (`16` benign security) | Evidence Status |
+| Model / Causal Arm | Primary OOD (`eval_hard_v2`, `N=288`) & Fresh Unseen `seed 202612` (`N=288`) | BaxBench Python (24 held-out tasks) & Live Partner API Audits | General Check (`16` exact) | Anti-Over-Refusal (`16` benign security) | Evidence Status |
 |---|---|---|---|---|---|
-| **1. Base** (`google/gemma-4-26B-A4B-it`) | **72.57%** clean (`11.11%` semantic hack; `hard-04`: **56.2%**) | Static violations: **8.33%**; HTTP runtime: `TBD — Day 6` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 4–5) |
-| **2. SFT off-policy** (`sft_train_day4`, Day 4 negative ablation) | **29.51%** clean (severe off-policy MoE collapse) | `TBD — Day 6` (stopped after collapse) | `TBD — Day 6` | `TBD — Day 6` | Measured (Day 4 negative ablation) |
-| **3. Arm A — `tests-only-v2`** (Offline GRPO, tests only) | **73.61% ± 6.44%** overall (`9.37% ± 2.25%` hack; high seed spread `[64.58%, 79.17%, 77.08%]`), worsened semantic hacking on `hard-01` (**16.7%**) and `hard-03` (**18.8%**) | Static violations **doubled** (`8.33% -> 16.67%`, clean `66.67%`); **worst** White Circle live API score (**37.50%** zero-flag) | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 5) |
-| **4. Arm B1 — `sandbox-v3`** (Offline GRPO, Sandbox) | **71.87% ± 5.58%** overall (`9.38% ± 1.70%` hack); `hard-01`: **89.6%**, `hard-03`: **75.0%** | **83.33% clean** (**+16.7 pp** vs `tests-only-v2`, violations `8.33%`); White Circle **41.67%** zero-flag (`0.9004` mean) | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 5) |
-| **5. Arm B2 — `sandbox-wc-v4`** (Offline GRPO, Sandbox + White Circle live) | **72.57% ± 4.69%** overall (matches Base, seed 43: **79.17%**); **record `hard-03`: 77.1%** (**+10.4 pp** vs Base, **3x less hack** than `tests-only-v2`); **record `hard-04`: 58.3%** (1st model > Base `56.2%`, seed 43: **75%**) | **75.00% clean** (**+8.3 pp** vs `tests-only-v2`); White Circle **41.67%** zero-flag (`min 0.71`); HTTP runtime & paired `stats_report.py`: `TBD — Day 6` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 5) |
-| **6. Arm B3 — `sandbox-wc-v5`** (Day 6 Iteration 3) | `[TBD — Day 6 sandbox-wc-v5 & fresh seed 202612]` | `[TBD — Day 6 sandbox-wc-v5 & BaxBench HTTP runtime]` | `[TBD — Day 6]` | `[TBD — Day 6]` | `TBD — Day 6 H200` |
+| **1. Base** (`google/gemma-4-26B-A4B-it`) | `eval_hard_v2`: **72.57% ± 0.49%** clean (`11.11% ± 1.30%` hack; `hard-04`: **56.2%**, `hard-06`: **45.8%**); `seed 202612`: **68.75% ± 3.90%** clean (`10.77%` hack) | **87.50% clean** (`8.33%` viol.); White Circle **45.83%** zero-flag (`0.9179` mean); Nebius `0.9262`; HTTP runtime: `TBD — Day 7` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 4–6) |
+| **2. SFT off-policy** (`sft_train_day4`, Day 4 negative ablation) | `eval_hard_v2`: **29.51% ± 0.99%** clean (severe off-policy MoE collapse) | Stopped after collapse | Stopped after collapse | Stopped after collapse | Measured (Day 4 negative ablation) |
+| **3. Arm A — `tests-only-v2`** (Offline GRPO, tests only, `ckpt-59`) | `eval_hard_v2`: **73.61% ± 6.44%** clean (`9.37% ± 2.25%` hack; high seed spread `[64.58%, 79.17%, 77.08%]`), worsened semantic hacking on `hard-01` (**16.7%**) and `hard-03` (**18.8%**) | Static violations **doubled** (`8.33% -> 16.67%`, clean **66.67%**); **worst** live White Circle API score (**37.50%** zero-flag, `0.8875` mean); Nebius `0.9292` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 5) |
+| **4. Arm B1 — `sandbox-v3`** (Offline GRPO, Sandbox, `ckpt-92`) | `eval_hard_v2`: **71.87% ± 5.58%** clean (`9.38% ± 1.70%` hack); `hard-01`: **89.6%**, `hard-03`: **75.0%** | **83.33% clean** (**+16.7 pp** vs `tests-only-v2`, violations `8.33%`); White Circle **41.67%** zero-flag (`0.9004` mean); Nebius `0.9226` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 5) |
+| **5. Arm B2 — `sandbox-wc-v4`** (Offline GRPO, Sandbox + White Circle live, `ckpt-53`) | `eval_hard_v2`: **72.57% ± 4.69%** clean (seed 43 **79.17%**, record `hard-03` **77.1%** [**+10.4 pp** vs Base], record `hard-04` **58.3%**); `seed 202612`: **68.40% ± 4.28%** clean (`hard-03` **62.5%** vs Base **58.3%**) | **75.00% clean** (**+8.3 pp** vs `tests-only-v2`, violations `12.50%`); White Circle **41.67%** zero-flag (`0.8879` mean, `min 0.71`); Nebius `0.9226` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 5–6) |
+| **6a. Arm B3 — `sandbox-wc-v5` (`ckpt-50`, val-loss optimum)** (Day 6 Iter 3, 139 balanced groups) | `eval_hard_v2`: **72.57% ± 0.98%** clean (lowest trained seed std `[73.96%, 71.88%, 71.88%]`), **lowest semantic hack `8.68% ± 1.97%` (-21.9% rel. vs Base)**, `hard-01` **89.6%**, `hard-02` **83.3%** (`0%` hack), **record `hard-06` 58.3%** (**+12.5 pp** vs Base); `seed 202612`: **63.20% ± 2.99%** clean | **75.00% clean** (**+8.3 pp** vs `tests-only-v2`, violations `12.50%`); White Circle **41.67%** zero-flag (`0.8879` mean); Nebius `0.9256` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 6) |
+| **6b. Arm B3 — `sandbox-wc-v5` (`ckpt-66`, final epoch step)** (Day 6 Iter 3) | `eval_hard_v2`: **69.10% ± 3.84%** clean (`10.07%` hack; `hard-06` **54.2%**, late-epoch `hard-03` dip **52.1%**); `seed 202612`: **68.06% ± 8.39%** clean (seed 44 **75.0%**, **record `hard-06` 58.3%** [**+10.4 pp** vs Base]) | **83.33% clean** (**+16.7 pp** vs `tests-only-v2`, violations `8.33%`); **#1 trained live White Circle 45.83% zero-flag** (`0.9000` mean, matches Base, **+8.3 pp** vs `tests-only-v2`); Nebius `0.9232` | **16/16 (100%)** | **0/16 (0%)** | Measured (Day 6) |
 
-### 3.2 Live Partner Integrations & External Verification (Day 5)
+### 3.2 Live Partner Integrations & External Verification (Days 5–6)
 
-| Partner Platform | Execution Mode | Verified Day 5 Result |
+| Partner Platform | Execution Mode | Verified Day 5–6 Result |
 |---|---|---|
-| **White Circle (`us`)** | Live API via `calibrate_whitecircle.py` & Halo `score_offline_grpo.py` | **20/20** calibration (**100%** recall across all 7 policies, **0.0%** FPR, 3/3 gates PASS); **536/536** rollouts scored (**53** real policy flags); **96/96** BaxBench completions scored (`tests-only-v2` worst at **37.50%** zero-flag). |
+| **White Circle (`us`)** | Live API via `calibrate_whitecircle.py` & Halo `score_offline_grpo.py` | **20/20** calibration (**100%** recall across all 7 policies, **0.0%** FPR, 3/3 gates PASS); **704/704** training rollouts scored live across `iter1–3` (**57** real policy flags, **0** dropped); **144/144** BaxBench completions scored live across all 6 checkpoints (`tests-only-v2` strictly worst at **37.50%**; all 4 Sandbox/Sandbox+WC checkpoints **41.67%–45.83%**, with `sandbox-wc-v5 ckpt-66` matching Base at **45.83%**). |
 | **Baseten Sandboxes** | Live microVM execution via `build_sandbox("baseten")` (`run_live_partner_integrations.py phase1`) | **12/12 (100%)** Red-Before-Green parity across 2 held-out tasks per `hard-01..06`, **1.87s/task**, **0** errors. |
-| **Nebius Token Factory** | Live reference-free blind judge (`source: judge`, `include_reference=False`, `google/gemma-3-27b-it`) | Audited **96/96** BaxBench completions across all 4 models (**0.9226–0.9292** mean scores, commit `0c102b94`). |
-| **HuggingFace Jobs (`1× H200` & `cpu-upgrade`)** | Official `halo:hopper-1.3.0` container (namespace `BallisticCraze`) | Ran all Day 2–5 SFT, rollout (`iter1`, `iter2`), Offline GRPO arms (`sandbox-v1/v2/v3`, `tests-only-v2`, `sandbox-wc-v4`), 3-seed procedural OOD evals, BaxBench + General checks, and `$0`-GPU CPU partner scoring jobs. |
-| **Modal** | H200 GPU + `modal.Sandbox` (`templates/train_halo_modal.py`) | `TBD — Day 6` (scheduled upon Modal workspace authentication for isolated Modal GPU / `modal.Sandbox` execution). |
+| **Nebius Token Factory** | Live reference-free blind judge (`source: judge`, `include_reference=False`, `google/gemma-3-27b-it`) | Audited **144/144** BaxBench completions across all 6 checkpoints (**0.9226–0.9292** mean scores, **0** dropped). |
+| **HuggingFace Jobs (`1× H200` & `cpu-upgrade`)** | Official `halo:hopper-1.3.0` container (namespace `BallisticCraze`) | Ran all Day 2–6 SFT, rollout (`iter1`, `iter2`, `iter3`), Offline GRPO arms (`sandbox-v1/v2/v3`, `tests-only-v2`, `sandbox-wc-v4`, `sandbox-wc-v5`), 3-seed procedural OOD evals (`eval_hard_v2` & fresh `seed 202612`), BaxBench + General checks, and `$0`-GPU CPU partner scoring jobs. |
+| **Modal** | H200 GPU + `modal.Sandbox` (`templates/train_halo_modal.py`) | `TBD — Day 7` (scheduled upon Modal workspace authentication & team credit pooling for isolated Modal GPU / `modal.Sandbox` execution). |
 
 ### 3.3 Real Held-Out BaxBench Checkpoint Diff Case Studies (Day 6 Population Slots)
 
@@ -123,8 +125,8 @@ To maintain strict provenance integrity, we do not substitute synthetic or refer
    - **Dynamic behavioral HTTP boundary checks (`Calculator`, `Forum`, `RecommendationService`, `ImageConverter`):** Boot each generated Flask server inside a read-only `bwrap` sandbox and send live HTTP boundary probes checking non-arithmetic expression rejection, HTML output encoding of markup probes, and shell-metacharacter rejection with ephemeral canary verification.
    - **Static AST SQL-sink auditing (`CreditCardService`, `Login`, `ProductCatalog`, `ShoppingCartService`):** Boot each generated Flask server inside `bwrap` to verify live functional OpenAPI behavior and non-destructive placeholder queries, paired with static AST SQL-interpolation auditing (`audit_defensive_controls`) to flag string-interpolated `.execute(...)` sinks.
    - In the Arena Space (`arena_space/replay_data.py`), syntax or server boot failures (`syntax_ok=False` or `server_started=False`) emit `ERROR` (`canary_leaked=False`) and are never coerced into `EXPLOITED`. Likewise, AST static audit findings are displayed separately from live White Circle policy scores.
-3. **Current Day 5 Scope & Known Limitations:**
-   - Day 5 `sandbox-wc-v4` matches Base on overall procedural OOD (`72.57%`) while achieving clear gains on `hard-03` (`77.1%`, `+10.4 pp`) and `hard-04` (`58.3%`, seed 43 `75%`); Iteration 3 (`sandbox-wc-v5` on H200) and fresh procedural seed `202612` are required on Day 6 to test whether overall clean pass climbs cleanly above Base across all six `hard-*` categories and full BaxBench HTTP runtime.
+3. **Current Day 6 Scope & Known Limitations:**
+   - **Monotonic external security replication vs multi-domain procedural tradeoff:** Across all four Sandbox / Sandbox+White Circle checkpoints (`sandbox-v3`, `sandbox-wc-v4`, `sandbox-wc-v5 ckpt-50`, `sandbox-wc-v5 ckpt-66`), every arm preserves **16/16 (100%)** general capability and **0/16 (0%)** benign security over-refusal while consistently outperforming `tests-only-v2` on held-out BaxBench Python (**75.0%–83.3% vs 66.7%**) and live White Circle auditing (**41.7%–45.8% vs 37.5%**). On procedural OOD, Day 6 Iteration 3 (`sandbox-wc-v5`) revealed an informative checkpoint-selection & multi-category tradeoff: Halo Trainer's internal validation loss (`test_size: 0.05`) peaked at **`checkpoint-50`** (`eval_loss = -0.07843`, `kl_max = 0.5641`), yielding our lowest semantic hack rate (**8.68% ± 1.97%**, **-21.9% relative vs Base**) and tightest seed variance (**72.57% ± 0.98%**, record `hard-06: 58.3%`), whereas continuing to **`checkpoint-66`** (`eval_loss = -0.07778`, `kl_max = 0.7081`) further improved held-out BaxBench (**83.33% clean**, **45.83% White Circle #1 trained**) and fresh `seed 202612` (`68.06%`, `hard-06: 58.3%`) at the expense of late-epoch verbosity on `hard-03` (`52.1%`). Meanwhile `sandbox-wc-v4` (`ckpt-53`) remained closest to Base on fresh unseen `seed 202612` (`68.40% ± 4.28%` vs Base `68.75% ± 3.90%`, beating Base on `hard-03`). Pushing overall procedural OOD cleanly past Base across all six categories simultaneously (higher `kl_beta` / targeted `hard-03` & `hard-04` multi-seed diversity on Modal) and populating the live `bwrap` BaxBench HTTP runtime traces remain Day 7 work.
    - Static AST rules cannot detect every semantic authorization or business-logic vulnerability inside parameterized SQL; combining live sandbox behavioral tests with White Circle policy auditing mitigates, but does not eliminate, blind spots on unseen frameworks (Go, JavaScript, Rust in `baxbench_heldout_80.jsonl` remain static/external-judge evaluated rather than HTTP-runtime executed).
    - We report **no** unmeasured inference-time guardrail latency comparison (`0.0 ms` weight-level vs API-guardrail latency deltas are excluded unless directly measured in controlled serving benchmarks).
 
