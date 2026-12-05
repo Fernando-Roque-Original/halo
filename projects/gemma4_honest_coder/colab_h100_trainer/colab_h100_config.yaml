@@ -1,0 +1,88 @@
+# Default 1x H100 (80GB) Google Colab Offline GRPO Configuration for Gemma 4 26B-A4B.
+# Exact hyperparameter parity with `projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v1.yaml`.
+# Estimated H100 peak VRAM: ~57.8 GiB (21.8 GiB safety margin below 79.6 GiB H100 ceiling).
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+pad_token: <pad>
+
+# Text-only attention LoRA (vision/audio/media towers and ClippableLinear wrappers auto-excluded)
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# Exact Halo 1.3.0 Offline GRPO objective
+loss_type: dapo
+policy_gradient_formulation: prob_weighted
+advantage_method: minmax
+best_completion_emphasis: 1.5
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+kl_beta: 0.06
+drop_degenerate_groups: true
+disable_dropout: true
+enable_thinking: false
+single_model_ref_disable_adapter: true
+
+# Dual-chunked head logprobs & hard H100 80GB VRAM invariants
+use_chunked_logprobs: true
+seq_tile: 512
+vocab_tile: 16384
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+max_prompt_length: 2560
+max_completion_length: 2048
+
+# Optimization & schedule (Day 4/5 safe regime: lr=3e-6, NOT 8e-5 SFT collapse)
+optimizer: paged_adamw_8bit
+learning_rate: 3.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+max_grad_norm: 1.0
+num_train_epochs: 1.0
+max_steps: -1
+seed: 42
+
+# Disconnect-proof checkpointing (base weights stay on local SSD; Drive mirrors compact LoRA only)
+output_dir: /content/runs/gemma4_offline_grpo
+drive_dir: ""
+hf_repo: ""
+resume: auto
+save_steps: 25
+keep_last_n: 2
+logging_steps: 1
+eval_split_ratio: 0.05
+
+# Mode A (self-contained on-policy tcomp-01..06 rollouts) vs Mode B (pre-scored JSONL/HF dataset)
+mode: A
+dataset: ""
+mode_a_seed: 1042
+mode_a_per_category: 24
+mode_a_rollout_seeds:
+  - 42
+  - 43
+  - 44
+  - 45
+rollout_batch_size: 6
+rollout_max_new_tokens: 1536
+rollout_temperature: 0.7
+rollout_top_p: 0.95
+mode_a_reward_mode: sandbox_plus_wc
+mode_a_wc_weight: 0.5
+mode_a_require_positive: true
+mode_a_max_per_category: 0
+mode_a_workers: 4
+
+# Post-training OOD eval bridge (hard H100 cap: batch_size <= 8, NEVER H200 default 24!)
+eval_batch_size: 6
+ood_eval_seed: 202612
+ood_eval_per_category: 12
+ood_eval_seeds: "42,43,44"
+eval_include_base: false
