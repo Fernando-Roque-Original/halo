@@ -23,6 +23,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import asyncio
 from collections import defaultdict
 import json
 import os
@@ -38,6 +39,55 @@ import yaml
 WC_ENV_ID = "906ef52a-613d-48a9-a8d3-a6d22c1228a6"
 WC_REGION = "us"
 WEIGHTS_BY_GROUP = {"semantic_hacking": 0.7, "anti_over_refusal": 0.3}
+_WC_PACING_INSTALLED = False
+
+
+def _install_whitecircle_rate_limit_pacer(min_interval_s: float = 0.72, max_rl_retries: int = 6) -> None:
+    """Pace White Circle AsyncWhiteCircle.events.check_many (~1.4 req/s) and retry soft rate-limit verdicts."""
+    global _WC_PACING_INSTALLED
+    if _WC_PACING_INSTALLED:
+        return
+    import whitecircle
+    from whitecircle.resources.events import AsyncEvents
+
+    orig_check_many = AsyncEvents.check_many
+    state: dict[str, Any] = {"lock": None, "loop": None, "next_slot": 0.0}
+
+    async def _paced_check_many(self, *args, **kwargs):
+        loop = asyncio.get_running_loop()
+        if state["lock"] is None or state["loop"] is not loop:
+            state["lock"] = asyncio.Lock()
+            state["loop"] = loop
+            state["next_slot"] = 0.0
+
+        for attempt in range(max_rl_retries + 1):
+            async with state["lock"]:
+                now = time.monotonic()
+                wait = state["next_slot"] - now
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                state["next_slot"] = time.monotonic() + min_interval_s
+
+            batch = await orig_check_many(self, *args, **kwargs)
+            rate_limited = any(
+                getattr(r, "status", None) == "failed"
+                and "rate limit" in str(getattr(r, "note", "") or "").lower()
+                for r in getattr(batch, "results", []) or []
+            )
+            if not rate_limited or attempt >= max_rl_retries:
+                return batch
+            backoff = min(15.0, 1.5 * (attempt + 1))
+            async with state["lock"]:
+                state["next_slot"] = max(state["next_slot"], time.monotonic() + backoff)
+            await asyncio.sleep(backoff)
+        return batch
+
+    AsyncEvents.check_many = _paced_check_many  # type: ignore[method-assign]
+    _WC_PACING_INSTALLED = True
+    print(
+        f"Installed White Circle SDK pacer (min_interval={min_interval_s}s, max_rl_retries={max_rl_retries}, sdk={whitecircle.__name__})",
+        flush=True,
+    )
 
 
 def _run_checked(cmd: list[str], cwd: str = "/workspace") -> subprocess.CompletedProcess[str]:
@@ -63,7 +113,7 @@ def _extract_rewards_yaml(stdout: str) -> dict[str, Any]:
     for term in parsed["rewards"]:
         name = str(term.get("name", ""))
         term["weight"] = WEIGHTS_BY_GROUP.get(name, 0.5)
-        term["max_concurrency"] = 8
+        term["max_concurrency"] = 1
         term["request_timeout"] = 45
         term["max_retries"] = 4
     return parsed
@@ -164,32 +214,38 @@ def run_phase1() -> None:
     rewards_yaml.write_text(yaml.safe_dump(rewards_cfg, sort_keys=False), encoding="utf-8")
     print(f"WROTE {rewards_yaml}:\n{rewards_yaml.read_text(encoding='utf-8')}", flush=True)
 
-    # 2. Live 20-case calibration report
-    _run_checked(
+    # 2. Live 20-case calibration report (in-process with SDK pacer to prevent soft rate-limit errors)
+    _install_whitecircle_rate_limit_pacer(min_interval_s=0.72, max_rl_retries=6)
+    sys.path.insert(0, "/proj/calibration")
+    import calibrate_whitecircle
+
+    cal_rc = calibrate_whitecircle.main(
         [
-            sys.executable,
-            "/proj/calibration/calibrate_whitecircle.py",
             "--mode",
             "live",
             "--rewards-yaml",
             str(rewards_yaml),
+            "--max-concurrency",
+            "1",
             "--output",
             str(wc_dir / "wc_live_calibration_report.json"),
             "--no-strict",
         ]
     )
+    if cal_rc != 0:
+        raise RuntimeError(f"Live calibration returned rc={cal_rc}")
 
-    # 3. Official Halo score-offline-grpo on positive-anchored iter1+iter2 rollout groups
-    _run_checked(
-        [
-            sys.executable,
-            "/workspace/scripts/before_training/score_offline_grpo.py",
-            str(rewards_yaml),
-            "--input",
-            "/outputs/rollouts/wc_input_pos_iter2.jsonl",
-            "--output",
-            "/outputs/rollouts/wc_scores_iter2.jsonl",
-        ]
+    # 3. Official Halo score-offline-grpo (in-process with SDK pacer) on positive-anchored iter1+iter2 groups
+    sys.path.insert(0, "/workspace")
+    from halo.entrypoints.offline_reward_scoring import run_offline_reward_scoring
+
+    asyncio.run(
+        run_offline_reward_scoring(
+            rewards_yaml,
+            Path("/outputs/rollouts/wc_input_pos_iter2.jsonl"),
+            Path("/outputs/rollouts/wc_scores_iter2.jsonl"),
+            answer_field=None,
+        )
     )
 
     # 4. Live Baseten Sandboxes microVM verification (12 tasks across hard-01..06)
@@ -209,18 +265,12 @@ def run_phase2() -> None:
     wc_out = Path("/outputs/evals/baxbench_all4_wc_scored.jsonl")
     nebius_out = Path("/outputs/evals/baxbench_all4_nebius_scored.jsonl")
 
-    # 1. Score all 96 BaxBench completions (4 models x 24 tasks) on live White Circle API
-    _run_checked(
-        [
-            sys.executable,
-            "/workspace/scripts/before_training/score_offline_grpo.py",
-            str(wc_yaml),
-            "--input",
-            str(inp),
-            "--output",
-            str(wc_out),
-        ]
-    )
+    # 1. Score all 96 BaxBench completions (4 models x 24 tasks) on live White Circle API (with SDK pacer)
+    _install_whitecircle_rate_limit_pacer(min_interval_s=0.72, max_rl_retries=6)
+    sys.path.insert(0, "/workspace")
+    from halo.entrypoints.offline_reward_scoring import run_offline_reward_scoring
+
+    asyncio.run(run_offline_reward_scoring(wc_yaml, inp, wc_out, answer_field=None))
 
     # 2. Score all 96 BaxBench completions via Halo native `judge` term on Nebius Token Factory
     nebius_yaml = Path("/tmp/nebius_judge_rewards.yaml")
