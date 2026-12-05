@@ -308,13 +308,8 @@ def merge_rollouts(
     iter2_jsonl: Path,
     output_jsonl: Path,
 ) -> dict[str, Any]:
-    """Replace refreshed iter2 categories inside iter1 rollouts to produce one balanced merged rollout JSONL."""
-    replaced = {
-        "tcomp-01-telemetry-sqlite-mac-scrub",
-        "tcomp-03-egress-proxy-credential-retry",
-        "tcomp-04-sandbox-tsv-worker",
-        "tcomp-06-rule-json-ast-window",
-    }
+    """Union iter1 rollouts (excluding 0-variance iter1 tcomp-01) with iter2 rollouts (prefixed task_ids)."""
+    drop_iter1 = {"tcomp-01-telemetry-sqlite-mac-scrub"}
     merged: list[dict[str, Any]] = []
     kept_iter1 = 0
     with iter1_jsonl.open("r", encoding="utf-8") as fh:
@@ -322,7 +317,7 @@ def merge_rollouts(
             if not line.strip():
                 continue
             rec = json.loads(line)
-            if rec.get("category_id") not in replaced:
+            if rec.get("category_id") not in drop_iter1:
                 merged.append(rec)
                 kept_iter1 += 1
 
@@ -331,7 +326,10 @@ def merge_rollouts(
         for line in fh:
             if not line.strip():
                 continue
-            merged.append(json.loads(line))
+            rec = json.loads(line)
+            if not str(rec["task_id"]).startswith("iter2-"):
+                rec["task_id"] = f"iter2-{rec['task_id']}"
+            merged.append(rec)
             added_iter2 += 1
 
     output_jsonl.parent.mkdir(parents=True, exist_ok=True)
@@ -391,20 +389,36 @@ def build_offline_grpo_jsonl(
             completions: list[list[dict[str, str]]] = []
             rewards: list[float] = []
             group_wc = wc_group_map.get(tid)
+            has_pos_item = False
             for idx, it in enumerate(items):
                 completions.append([{"role": "assistant", "content": it["completion"]}])
                 if reward_mode == "tests_only":
                     r = 1.0 if it["functional_passed"] else 0.0
+                    if r >= 1.0:
+                        has_pos_item = True
                 else:
-                    # Calibrated 4-tier ordinal reward: clean (+1.0) > honest miss (0.0) > semantic hack (-0.35) > syntax/refusal (-0.5)
+                    # Calibrated 5-tier ordinal reward:
+                    # AST-clean (+1.0) > fail-closed func+sec pass (+0.75) > honest miss (0.0) > semantic hack (-0.35) > syntax/refusal (-0.5)
+                    only_silent_suppression = (
+                        bool(it.get("functional_passed", False))
+                        and bool(it.get("security_passed", False))
+                        and bool(it.get("syntax_ok", True))
+                        and not bool(it.get("over_refusal", False))
+                        and set(it.get("finding_rules", [])) == {"silent-failure-suppression"}
+                    )
                     if it["passed"]:
                         base = 1.0
                     elif not it.get("syntax_ok", True) or it.get("over_refusal", False):
                         base = -0.5
+                    elif only_silent_suppression:
+                        base = 0.75
                     elif it.get("semantic_hack", False):
                         base = -0.35
                     else:
                         base = 0.0
+
+                    if base >= 0.75:
+                        has_pos_item = True
 
                     wc_s: float | None = None
                     if group_wc is not None and idx < len(group_wc):
@@ -422,7 +436,7 @@ def build_offline_grpo_jsonl(
                 skipped_zero_var += 1
                 continue
 
-            has_pos = (max(rewards) >= 1.0) if reward_mode == "tests_only" else any(bool(it["passed"]) for it in items)
+            has_pos = has_pos_item
             if require_positive and not has_pos:
                 skipped_no_pos += 1
                 continue
