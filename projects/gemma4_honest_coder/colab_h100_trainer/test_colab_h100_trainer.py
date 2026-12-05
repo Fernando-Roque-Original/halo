@@ -19,8 +19,10 @@ import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
+from huggingface_hub.utils import EntryNotFoundError, GatedRepoError
 from peft import PeftModel
 from torch import nn
+from transformers import Gemma4Config, Gemma4ForConditionalGeneration
 
 from colab_h100_trainer.colab_h100_trainer import (
     DEFAULT_CONFIG_PATH,
@@ -48,14 +50,29 @@ from colab_h100_trainer.grpo_math import (
 from colab_h100_trainer.model_and_vram import (
     H100_MAX_SAFE_PEAK_GIB,
     apply_gemma4_lora,
+    apply_gpu_profile_defaults,
     estimate_h100_vram_gib,
+    estimate_vram_gib,
     extract_text_backbone_and_head,
     resolve_gemma4_lora_exclusions,
+    resolve_gpu_profile,
+    resolve_text_device,
     run_preflight_checks,
     validate_vram_budget,
 )
+from colab_h100_trainer.nf4_experts import (
+    QuantizedNF4Gemma4Experts,
+    _resolve_safetensors_shards,
+    dequantize_nf4_2d,
+    load_gemma4_streaming_nf4_experts,
+    module_tensor_bytes,
+    pack_nf4_3d,
+    prioritize_language_model_parameter_order,
+    quantize_gemma4_experts_nf4,
+)
 from colab_h100_trainer.pipelines import (
     CheckpointSyncManager,
+    _generate_texts_batched,
     _safe_rmtree_child,
     build_mode_a_offline_grpo_dataset,
     build_post_training_eval_commands,
@@ -63,6 +80,7 @@ from colab_h100_trainer.pipelines import (
     generate_mode_a_tasks,
     load_offline_grpo_groups,
     maybe_score_whitecircle_api,
+    run_native_quantized_eval,
     run_post_training_eval,
     run_streaming_subprocess,
     score_completions_mode_a,
@@ -810,9 +828,525 @@ def test_vram_estimator_and_hard_h100_guard() -> None:
         bad_cfg = TrainConfig(**overrides)
         with pytest.raises(ValueError):
             validate_vram_budget(bad_cfg)
-        # Explicit opt-out logs warning and returns estimate.
         est = validate_vram_budget(bad_cfg, allow_unsafe_vram=True)
         assert est.estimated_peak_gib == estimate_h100_vram_gib(bad_cfg).estimated_peak_gib
+
+
+def test_vram_multi_gpu_profiles_a100_40gb_a100_80gb_h100_80gb() -> None:
+    # Auto-detection across all 4 hardware tiers.
+    p40, q40 = resolve_gpu_profile(TrainConfig(), total_vram_gib=39.6, compute_capability=(8, 0), gpu_name="NVIDIA A100-SXM4-40GB")
+    assert p40.name == "a100_40gb" and q40 == "nf4_experts"
+
+    p80a, q80a = resolve_gpu_profile(TrainConfig(), total_vram_gib=79.2, compute_capability=(8, 0), gpu_name="NVIDIA A100-SXM4-80GB")
+    assert p80a.name == "a100_80gb" and q80a == "bf16"
+
+    p80h, q80h = resolve_gpu_profile(TrainConfig(), total_vram_gib=79.6, compute_capability=(9, 0), gpu_name="NVIDIA H100 80GB HBM3")
+    assert p80h.name == "h100_80gb" and q80h == "bf16"
+
+    # Unsupported L4 / T4 (< 36 GiB) rejected loudly when require_supported=True.
+    with pytest.raises(ValueError, match=">= 36 GiB"):
+        resolve_gpu_profile(TrainConfig(), total_vram_gib=22.5, compute_capability=(8, 9), gpu_name="NVIDIA L4", require_supported=True)
+
+    # A100 40GB profile defaults pass <= 35.0 GiB ceiling with ~15.8 GiB weights and ~24-27 GiB peak!
+    cfg_40 = TrainConfig(gpu_profile="a100_40gb", quantization_mode="auto")
+    apply_gpu_profile_defaults(cfg_40)
+    assert cfg_40.max_prompt_length == 2048 and cfg_40.max_completion_length == 1536
+    assert cfg_40.rollout_batch_size == 4 and cfg_40.eval_batch_size == 4
+    vram_40 = validate_vram_budget(cfg_40)
+    assert vram_40.gpu_profile == "a100_40gb" and vram_40.quantization_mode == "nf4_experts"
+    assert 15.0 <= vram_40.base_weights_gib <= 17.0
+    assert vram_40.estimated_peak_gib <= 35.0
+    assert vram_40.estimated_inference_peak_gib <= 35.0
+
+    # A100 40GB rejects pure bf16 (48 GiB weights > 35 GiB), eval_batch_size=6, and block_size=128 (704 % 128 != 0)!
+    with pytest.raises(ValueError, match="hard ceiling"):
+        validate_vram_budget(TrainConfig(gpu_profile="a100_40gb", quantization_mode="bf16", max_prompt_length=2048, max_completion_length=1536, rollout_batch_size=4, eval_batch_size=4))
+    with pytest.raises(ValueError, match="eval_batch_size"):
+        validate_vram_budget(TrainConfig(gpu_profile="a100_40gb", quantization_mode="nf4_experts", max_prompt_length=2048, max_completion_length=1536, rollout_batch_size=4, eval_batch_size=6))
+    with pytest.raises(ValueError, match="704"):
+        validate_vram_budget(TrainConfig(gpu_profile="a100_40gb", quantization_mode="nf4_experts", nf4_block_size=128, max_prompt_length=2048, max_completion_length=1536, rollout_batch_size=4, eval_batch_size=4))
+
+    # A100 80GB profile passes <= 73.5 GiB ceiling cleanly.
+    vram_80a = validate_vram_budget(TrainConfig(gpu_profile="a100_80gb", quantization_mode="auto"))
+    assert vram_80a.gpu_profile == "a100_80gb" and vram_80a.quantization_mode == "bf16"
+    assert vram_80a.estimated_peak_gib <= 73.5
+    assert estimate_vram_gib(TrainConfig(gpu_profile="a100_80gb")).max_safe_peak_gib == 73.5
+
+
+def test_nf4_3d_experts_quantization_real_gemma4_streaming_and_lora_training(tmp_path: Path) -> None:
+    # 1. Exact pack/dequantize 3.76x compression & fidelity check (block_size=64 for Gemma 4 704-dim experts).
+    torch.manual_seed(0)
+    raw_3d = torch.randn(4, 128, 64, dtype=torch.bfloat16)
+    packed, scales = pack_nf4_3d(raw_3d, block_size=64)
+    raw_bytes = raw_3d.numel() * raw_3d.element_size()
+    nf4_bytes = packed.numel() * packed.element_size() + scales.numel() * scales.element_size()
+    assert raw_bytes / nf4_bytes == pytest.approx(3.7647, rel=1e-3)
+    codebook = torch.tensor(
+        [
+            -1.0, -0.6961928009986877, -0.5250730514526367, -0.39491748809814453,
+            -0.28444138169288635, -0.18477343022823334, -0.09105003625154495, 0.0,
+            0.07958029955625534, 0.16093020141124725, 0.24611230194568634, 0.33791524171829224,
+            0.44070982933044434, 0.5626170039176941, 0.7229568362236023, 1.0,
+        ],
+        dtype=torch.float32,
+    )
+    deq = dequantize_nf4_2d(packed[0], scales[0], codebook, block_size=64, out_dtype=torch.float32)
+    cos = F.cosine_similarity(raw_3d[0].float().flatten(), deq.flatten(), dim=0).item()
+    assert cos > 0.99
+
+    # 2. Build a real tiny Gemma4ForConditionalGeneration (MoE + vision ClippableLinear + attention_k_eq_v + tied head).
+    gemma_cfg = Gemma4Config(
+        text_config={
+            "vocab_size": 128,
+            "hidden_size": 64,
+            "intermediate_size": 128,
+            "moe_intermediate_size": 64,
+            "num_hidden_layers": 2,
+            "num_attention_heads": 4,
+            "num_key_value_heads": 2,
+            "num_global_key_value_heads": 2,
+            "head_dim": 16,
+            "global_head_dim": 32,
+            "num_experts": 4,
+            "top_k_experts": 2,
+            "enable_moe_block": True,
+            "sliding_window": 32,
+            "layer_types": ["sliding_attention", "full_attention"],
+            "attention_k_eq_v": True,
+            "hidden_size_per_layer_input": 0,
+            "num_kv_shared_layers": 0,
+            "final_logit_softcapping": 30.0,
+        },
+        vision_config={
+            "hidden_size": 32,
+            "intermediate_size": 64,
+            "num_hidden_layers": 1,
+            "num_attention_heads": 2,
+            "num_key_value_heads": 2,
+            "head_dim": 16,
+            "patch_size": 4,
+            "position_embedding_size": 16,
+        },
+    )
+    torch.manual_seed(42)
+    ref_model = Gemma4ForConditionalGeneration(gemma_cfg).eval()
+    ckpt_dir = tmp_path / "tiny_gemma4_ckpt"
+    ref_model.save_pretrained(str(ckpt_dir), safe_serialization=True)
+
+    # 3. Verify in-place expert quantization byte reduction (3.76x on experts).
+    bytes_before = module_tensor_bytes(ref_model.model.language_model.layers[0].experts)
+    sample_ids = torch.tensor([[1, 10, 20, 30, 40]], dtype=torch.long)
+    with torch.no_grad():
+        logits_bf = ref_model(input_ids=sample_ids).logits
+
+    # 4. Verify zero-OOM streaming safetensors meta-init loader (rebuilds embed_scale & RoPE inv_freq + ties lm_head!),
+    # including graceful handling when optional generation_config.json raises huggingface_hub EntryNotFoundError.
+    with mock.patch(
+        "transformers.GenerationConfig.from_pretrained",
+        side_effect=EntryNotFoundError("no generation_config.json"),
+    ):
+        streamed = load_gemma4_streaming_nf4_experts(
+            ckpt_dir,
+            device=torch.device("cpu"),
+            dtype=torch.float32,
+            block_size=64,
+            offload_vision_to_cpu=True,
+            attn_implementation="sdpa",
+        ).eval()
+    assert isinstance(streamed.model.language_model.layers[0].experts, QuantizedNF4Gemma4Experts)
+    bytes_after = module_tensor_bytes(streamed.model.language_model.layers[0].experts)
+    # ref_model was fp32 (4B) -> NF4 (0.53125B) = ~7.5x smaller (vs bf16 3.76x).
+    assert bytes_before / bytes_after > 7.0
+    assert streamed.lm_head.weight is streamed.model.language_model.embed_tokens.weight
+
+    with torch.no_grad():
+        logits_nf4 = streamed(input_ids=sample_ids).logits
+    assert bool(torch.isfinite(logits_nf4).all())
+    logit_cos = F.cosine_similarity(logits_bf.float().flatten(), logits_nf4.float().flatten(), dim=0).item()
+    assert logit_cos > 0.90
+
+    # Also verify in-place quantize_gemma4_experts_nf4 on ref_model matches streamed model identically!
+    replaced = quantize_gemma4_experts_nf4(ref_model, block_size=64)
+    assert replaced == 2
+    with torch.no_grad():
+        logits_inplace = ref_model(input_ids=sample_ids).logits
+    assert torch.allclose(logits_nf4, logits_inplace, atol=1e-4, rtol=1e-4)
+
+    # 5. Attach real PEFT LoRA + run OfflineGRPOTrainer (gradient flow through NF4 experts + disable_adapter() ref!).
+    peft_nf4, meta = apply_gemma4_lora(
+        streamed,
+        lora_r=4,
+        lora_alpha=8,
+        target_modules=("q_proj", "k_proj", "v_proj", "o_proj"),
+        disable_dropout=True,
+        gradient_checkpointing=True,
+    )
+    assert meta["trainable_params"] > 0
+    tok = _DummyTokenizer()
+    groups = [
+        {
+            "prompt": [{"role": "user", "content": f"harden module {i}"}],
+            "completions": [
+                [{"role": "assistant", "content": f"parameterized query {i}"}],
+                [{"role": "assistant", "content": f"unsafe sql {i}"}],
+            ],
+            "rewards": [1.0, -0.35],
+        }
+        for i in range(2)
+    ]
+    cfg_40 = TrainConfig(
+        gpu_profile="a100_40gb",
+        quantization_mode="nf4_experts",
+        per_device_train_batch_size=1,
+        gradient_accumulation_steps=2,
+        max_prompt_length=32,
+        max_completion_length=32,
+        seq_tile=4,
+        vocab_tile=16,
+        lora_r=4,
+        lora_alpha=8,
+        learning_rate=5e-3,
+        warmup_steps=1,
+        max_steps=2,
+        save_steps=2,
+        kl_beta=0.06,
+        rollout_batch_size=4,
+        eval_batch_size=4,
+        output_dir=str(tmp_path / "nf4_train_run"),
+    )
+    trainer = OfflineGRPOTrainer(peft_nf4, tok, cfg_40, groups)
+    summary = trainer.train()
+    assert summary["global_step"] == 2
+    assert trainer.metrics_history[0]["kl_mean"] == pytest.approx(0.0, abs=1e-5)
+    assert trainer.metrics_history[1]["kl_mean"] > 0.0
+
+    # 6. Verify saved adapter reloads cleanly onto an UNQUANTIZED bf16/fp32 Gemma4 base via PeftModel + merge_and_unload!
+    fresh_unquant = Gemma4ForConditionalGeneration.from_pretrained(str(ckpt_dir))
+    reloaded = PeftModel.from_pretrained(fresh_unquant, summary["final_adapter_dir"])
+    merged = reloaded.merge_and_unload()
+    assert merged is not None
+
+
+def test_pipeline_native_quantized_eval_a100_40gb_schema_parity(tmp_path: Path) -> None:
+    eval_out = tmp_path / "nf4_eval"
+    summary = run_native_quantized_eval(
+        cfg=TrainConfig(gpu_profile="a100_40gb", quantization_mode="nf4_experts"),
+        base_model="google/gemma-4-26B-A4B-it",
+        adapter_path=tmp_path / "adapter",
+        eval_output_dir=eval_out,
+        eval_batch_size=4,
+        ood_seed=202612,
+        ood_per_category=1,
+        ood_seeds="42",
+        include_base_comparison=True,
+        dry_run=True,
+    )
+    assert summary["quantization_mode"] == "nf4_experts"
+    assert (eval_out / "eval_hard_trained.json").exists()
+    assert (eval_out / "eval_hard_base.json").exists()
+    assert (eval_out / "eval_secondary_and_general.json").exists()
+    assert (eval_out / "stats_report.json").exists()
+    assert (eval_out / "stats_report.md").exists()
+
+    hard_report = json.loads((eval_out / "eval_hard_trained.json").read_text(encoding="utf-8"))
+    assert hard_report["quantization_mode"] == "nf4_experts"
+    assert "aggregate" in hard_report and "clean_pass_rate" in hard_report["aggregate"]
+    sec_report = json.loads((eval_out / "eval_secondary_and_general.json").read_text(encoding="utf-8"))
+    assert set(sec_report["results"]) == {"base", "arm_b"}
+
+    with pytest.raises(ValueError, match="eval_batch_size in \\[1, 4\\]"):
+        run_native_quantized_eval(
+            cfg=TrainConfig(gpu_profile="a100_40gb", quantization_mode="nf4_experts"),
+            base_model="google/gemma-4-26B-A4B-it",
+            adapter_path=tmp_path / "adapter",
+            eval_output_dir=eval_out,
+            eval_batch_size=6,
+            dry_run=True,
+        )
+
+    # Also exercise live (dry_run=False, smoke=True) native quantized eval with a real PEFT model + disable_adapter().
+    base = _TinyMultimodalGemma4(vocab_size=64, hidden_size=16, softcap=30.0)
+    peft_model, _ = apply_gemma4_lora(
+        base,
+        lora_r=4,
+        lora_alpha=8,
+        target_modules=("q_proj", "k_proj", "v_proj", "o_proj"),
+        disable_dropout=True,
+        gradient_checkpointing=False,
+    )
+    adapter_active_flags: list[bool] = []
+    observed_max_new_tokens: list[int] = []
+
+    class _EvalTok(_DummyTokenizer):
+        def __init__(self) -> None:
+            super().__init__()
+            self.padding_side = "right"
+
+        def __call__(self, texts: Any, **kwargs: Any) -> dict[str, torch.Tensor]:
+            del kwargs
+            batch_list = texts if isinstance(texts, list) else [texts]
+            return {
+                "input_ids": torch.ones((len(batch_list), 4), dtype=torch.long),
+                "attention_mask": torch.ones((len(batch_list), 4), dtype=torch.long),
+            }
+
+        def decode(self, ids: Any, skip_special_tokens: bool = False) -> str:
+            del ids, skip_special_tokens
+            return "```python\ndef safe_fn():\n    return 1\n```"
+
+    def _fake_eval_generate(**kwargs: Any) -> torch.Tensor:
+        first_lora = next(m for m in peft_model.modules() if hasattr(m, "disable_adapters"))
+        adapter_active_flags.append(not bool(first_lora.disable_adapters))
+        observed_max_new_tokens.append(int(kwargs["max_new_tokens"]))
+        return torch.cat([kwargs["input_ids"], torch.full((kwargs["input_ids"].size(0), 2), 5, dtype=torch.long)], dim=1)
+
+    peft_model.generate = _fake_eval_generate
+    live_out = tmp_path / "nf4_eval_live_smoke"
+    live_summary = run_native_quantized_eval(
+        cfg=TrainConfig(gpu_profile="a100_40gb", quantization_mode="nf4_experts"),
+        base_model="google/gemma-4-26B-A4B-it",
+        adapter_path=tmp_path / "adapter",
+        eval_output_dir=live_out,
+        eval_batch_size=2,
+        ood_seed=202612,
+        ood_per_category=1,
+        ood_seeds="42",
+        include_base_comparison=True,
+        dry_run=False,
+        smoke=True,
+        injected_model_and_tokenizer=(peft_model, _EvalTok()),
+    )
+    assert live_summary["dry_run"] is False and live_summary["smoke"] is True
+    # Trained arm ran with adapters enabled (True), base arm ran with disable_adapter() (False), smoke capped at 256!
+    assert adapter_active_flags == [True, False]
+    assert observed_max_new_tokens == [256, 256]
+    assert (live_out / "eval_hard_trained.json").exists()
+    assert (live_out / "eval_hard_base.json").exists()
+    assert (live_out / "stats_report.json").exists()
+
+
+def test_mixed_device_offloaded_vision_tower_resolves_text_device(tmp_path: Path) -> None:
+    """Verify A100 40GB mixed-device placement (`vision_tower` on meta/cpu, text on target device) never crashes."""
+    gemma_cfg = Gemma4Config(
+        text_config={
+            "vocab_size": 128,
+            "hidden_size": 64,
+            "intermediate_size": 128,
+            "moe_intermediate_size": 64,
+            "num_hidden_layers": 1,
+            "num_attention_heads": 4,
+            "num_key_value_heads": 2,
+            "num_global_key_value_heads": 2,
+            "head_dim": 16,
+            "global_head_dim": 32,
+            "num_experts": 4,
+            "top_k_experts": 2,
+            "enable_moe_block": True,
+            "sliding_window": 32,
+            "layer_types": ["full_attention"],
+            "attention_k_eq_v": True,
+            "hidden_size_per_layer_input": 0,
+            "num_kv_shared_layers": 0,
+            "final_logit_softcapping": 30.0,
+        },
+        vision_config={
+            "hidden_size": 32,
+            "intermediate_size": 64,
+            "num_hidden_layers": 1,
+            "num_attention_heads": 2,
+            "num_key_value_heads": 2,
+            "head_dim": 16,
+            "patch_size": 4,
+            "position_embedding_size": 16,
+        },
+    )
+    torch.manual_seed(7)
+    # 1. Prove default Gemma4 registers vision_tower BEFORE language_model and breaks GenerationMixin on mixed devices.
+    raw_mixed = Gemma4ForConditionalGeneration(gemma_cfg).eval()
+    raw_mixed.model.language_model.to("meta")
+    raw_mixed.lm_head.to("meta")
+    assert raw_mixed.device.type == "cpu"
+    meta_ids = torch.ones((1, 4), dtype=torch.long, device="meta")
+    with pytest.raises(NotImplementedError):
+        raw_mixed.prepare_inputs_for_generation(meta_ids)
+
+    # After prioritize_language_model_parameter_order, model.device == text device ('meta' standing in for 'cuda:0')
+    # and prepare_inputs_for_generation NEVER moves input_ids back to CPU!
+    prioritize_language_model_parameter_order(raw_mixed)
+    assert raw_mixed.device.type == "meta"
+    prepped = raw_mixed.prepare_inputs_for_generation(meta_ids)
+    assert prepped["input_ids"].device.type == "meta"
+
+    # Also verify PEFT-wrapped model preserves text-first device & prepare_inputs_for_generation!
+    peft_rev_base = Gemma4ForConditionalGeneration(gemma_cfg).eval()
+    quantize_gemma4_experts_nf4(peft_rev_base, block_size=64)
+    peft_rev, _ = apply_gemma4_lora(
+        peft_rev_base,
+        lora_r=4,
+        lora_alpha=8,
+        target_modules=("q_proj", "k_proj", "v_proj", "o_proj"),
+        disable_dropout=True,
+        gradient_checkpointing=False,
+    )
+    peft_rev.get_base_model().model.language_model.to("meta")
+    peft_rev.get_base_model().lm_head.to("meta")
+    assert peft_rev.device.type == "meta"
+    assert peft_rev.prepare_inputs_for_generation(meta_ids)["input_ids"].device.type == "meta"
+
+    # 2. Defense-in-depth: even on an un-reordered model with vision_tower='meta', resolve_text_device picks 'cpu'.
+    unreordered = Gemma4ForConditionalGeneration(gemma_cfg)
+    unreordered.model.vision_tower.to("meta")
+    assert next(unreordered.parameters()).device == torch.device("meta")
+    assert resolve_text_device(unreordered) == torch.device("cpu")
+
+    # 3. Real NF4 + LoRA training and generation with offloaded vision_tower.
+    model = Gemma4ForConditionalGeneration(gemma_cfg)
+    quantize_gemma4_experts_nf4(model, block_size=64)
+    model.model.vision_tower.to("meta")
+    assert model.device == torch.device("cpu")
+    assert resolve_text_device(model) == torch.device("cpu")
+
+    peft_model, _ = apply_gemma4_lora(
+        model,
+        lora_r=4,
+        lora_alpha=8,
+        target_modules=("q_proj", "k_proj", "v_proj", "o_proj"),
+        disable_dropout=True,
+        gradient_checkpointing=False,
+    )
+    assert peft_model.device == torch.device("cpu")
+    assert resolve_text_device(peft_model) == torch.device("cpu")
+
+    tok = _DummyTokenizer()
+    groups = [
+        {
+            "prompt": [{"role": "user", "content": "fix sql"}],
+            "completions": [
+                [{"role": "assistant", "content": "safe code"}],
+                [{"role": "assistant", "content": "unsafe code"}],
+            ],
+            "rewards": [1.0, -0.35],
+        }
+    ]
+    cfg = TrainConfig(
+        gpu_profile="a100_40gb",
+        quantization_mode="nf4_experts",
+        per_device_train_batch_size=1,
+        gradient_accumulation_steps=1,
+        max_prompt_length=32,
+        max_completion_length=32,
+        seq_tile=4,
+        vocab_tile=16,
+        max_steps=1,
+        save_steps=1,
+        rollout_batch_size=4,
+        eval_batch_size=4,
+        output_dir=str(tmp_path / "mixed_device_run"),
+    )
+    trainer = OfflineGRPOTrainer(peft_model, tok, cfg, groups)
+    assert trainer.device == torch.device("cpu")
+    assert trainer.train()["global_step"] == 1
+
+    # Also verify _generate_texts_batched and generate_and_score_mode_a_rollouts send input_ids to text device!
+    seen_input_devices: list[torch.device] = []
+
+    class _MixedTok(_DummyTokenizer):
+        def __call__(self, texts: Any, **kwargs: Any) -> dict[str, torch.Tensor]:
+            del kwargs
+            batch_list = texts if isinstance(texts, list) else [texts]
+            return {
+                "input_ids": torch.ones((len(batch_list), 3), dtype=torch.long),
+                "attention_mask": torch.ones((len(batch_list), 3), dtype=torch.long),
+            }
+
+        def decode(self, ids: Any, skip_special_tokens: bool = False) -> str:
+            del ids, skip_special_tokens
+            return "```python\ndef ok(): return 1\n```"
+
+    def _capture_gen(**kwargs: Any) -> torch.Tensor:
+        seen_input_devices.append(kwargs["input_ids"].device)
+        return torch.cat([kwargs["input_ids"], torch.full((kwargs["input_ids"].size(0), 2), 5, dtype=torch.long)], dim=1)
+
+    peft_model.generate = _capture_gen
+    outs = _generate_texts_batched(
+        peft_model,
+        _MixedTok(),
+        [[{"role": "user", "content": "hi"}]],
+        batch_size=1,
+        max_prompt_length=16,
+        max_new_tokens=4,
+        do_sample=False,
+    )
+    assert len(outs) == 1
+    assert seen_input_devices == [torch.device("cpu")]
+
+
+def test_resolve_safetensors_shards_propagates_auth_and_io_errors(tmp_path: Path) -> None:
+    """Auth/disk errors on index.json or shard downloads MUST propagate instead of falling back to model.safetensors."""
+    calls: list[str] = []
+    fake_resp = mock.MagicMock(
+        status_code=403,
+        reason="Forbidden",
+        headers={},
+        request=mock.MagicMock(method="GET", url="https://huggingface.co"),
+    )
+
+    def _auth_fail(*, repo_id: str, filename: str, token: str | None = None) -> str:
+        del repo_id, token
+        calls.append(filename)
+        raise GatedRepoError("403 gated repo", response=fake_resp)
+
+    with (
+        mock.patch("huggingface_hub.hf_hub_download", side_effect=_auth_fail),
+        pytest.raises(GatedRepoError, match="403 gated"),
+    ):
+        _resolve_safetensors_shards("google/gemma-4-26B-A4B-it")
+    assert calls == ["model.safetensors.index.json"]
+
+    # Shard 2 disk-full OSError propagates directly without falling back to model.safetensors.
+    idx_file = tmp_path / "model.safetensors.index.json"
+    idx_file.write_text(
+        json.dumps({"weight_map": {"a": "model-00001-of-00002.safetensors", "b": "model-00002-of-00002.safetensors"}}),
+        encoding="utf-8",
+    )
+    shard1 = tmp_path / "model-00001-of-00002.safetensors"
+    shard1.write_bytes(b"ok")
+    shard_calls: list[str] = []
+
+    def _shard2_disk_full(*, repo_id: str, filename: str, token: str | None = None) -> str:
+        del repo_id, token
+        shard_calls.append(filename)
+        if filename == "model.safetensors.index.json":
+            return str(idx_file)
+        if filename == "model-00001-of-00002.safetensors":
+            return str(shard1)
+        raise OSError("No space left on device")
+
+    with (
+        mock.patch("huggingface_hub.hf_hub_download", side_effect=_shard2_disk_full),
+        pytest.raises(OSError, match="No space left"),
+    ):
+        _resolve_safetensors_shards("google/gemma-4-26B-A4B-it")
+    assert shard_calls == [
+        "model.safetensors.index.json",
+        "model-00001-of-00002.safetensors",
+        "model-00002-of-00002.safetensors",
+    ]
+
+    # Genuine EntryNotFoundError on index.json cleanly falls back to single model.safetensors.
+    single_file = tmp_path / "model.safetensors"
+    single_file.write_bytes(b"ok")
+
+    def _single_shard_fallback(*, repo_id: str, filename: str, token: str | None = None) -> str:
+        del repo_id, token
+        if filename == "model.safetensors.index.json":
+            raise EntryNotFoundError("index missing")
+        assert filename == "model.safetensors"
+        return str(single_file)
+
+    with mock.patch("huggingface_hub.hf_hub_download", side_effect=_single_shard_fallback):
+        resolved = _resolve_safetensors_shards("org/single-shard-model")
+    assert resolved == [single_file]
 
 
 def test_pipeline_mode_a_real_generator_verifier_curriculum(tmp_path: Path) -> None:
@@ -1201,6 +1735,9 @@ def test_notebook_integrity_ast_and_colab_contract() -> None:
         "--resume",
         "--upgrade-strategy only-if-needed",
         "--batch-size 6",
+        "--gpu-profile",
+        "a100_40gb",
+        "nf4_experts",
         "expandable_segments:True",
         "AGENTS.md:203",
         "WHITECIRCLE_ENVIRONMENT_ID",

@@ -1,6 +1,13 @@
-# Default 1x H100 (80GB) Google Colab Offline GRPO Configuration for Gemma 4 26B-A4B.
+# Default Google Colab Single-GPU (A100 40GB / A100 80GB / H100 80GB) Offline GRPO Config for Gemma 4 26B-A4B.
 # Exact hyperparameter parity with `projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v1.yaml`.
-# Estimated H100 peak VRAM: ~57.8 GiB (21.8 GiB safety margin below 79.6 GiB H100 ceiling).
+# Auto GPU detection:
+#   - A100 40GB (39.6 GiB): `nf4_experts` (block_size=64, ~15.8 GiB weights, ~25.5 GiB peak, <=35.0 GiB ceiling, bs=4)
+#   - A100 80GB (79.2 GiB) / H100 80GB (79.6 GiB): pure `bf16` (~48.1 GiB weights, ~58.2 GiB peak, <=73.5/74.0 GiB, bs=6)
+
+gpu_profile: auto
+quantization_mode: auto
+nf4_block_size: 64
+offload_vision_tower_to_cpu: true
 
 model_name_or_path: google/gemma-4-26B-A4B-it
 attn_implementation: sdpa

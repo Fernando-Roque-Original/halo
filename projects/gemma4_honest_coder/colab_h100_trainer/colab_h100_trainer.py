@@ -47,9 +47,12 @@ try:
     )
     from .model_and_vram import (
         DEFAULT_MODEL_ID,
+        apply_gpu_profile_defaults,
         extract_text_backbone_and_head,
         load_gemma4_for_inference,
         load_gemma4_for_training,
+        resolve_gpu_profile,
+        resolve_text_device,
         run_preflight_checks,
         unwrap_base_model,
         validate_vram_budget,
@@ -81,9 +84,12 @@ except ImportError:
     )
     from model_and_vram import (
         DEFAULT_MODEL_ID,
+        apply_gpu_profile_defaults,
         extract_text_backbone_and_head,
         load_gemma4_for_inference,
         load_gemma4_for_training,
+        resolve_gpu_profile,
+        resolve_text_device,
         run_preflight_checks,
         unwrap_base_model,
         validate_vram_budget,
@@ -109,6 +115,12 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent / "colab_h100_config.yaml"
 @dataclass
 class TrainConfig:
     """Validated training, Mode A/B data, VRAM, and OOD evaluation configuration."""
+
+    # GPU hardware profile & 4-bit NF4 MoE expert quantization (auto supports A100 40GB / A100 80GB / H100 80GB)
+    gpu_profile: str = "auto"
+    quantization_mode: str = "auto"
+    nf4_block_size: int = 64
+    offload_vision_tower_to_cpu: bool = True
 
     # Model & LoRA (exact Halo `offline_grpo_sandbox_wc_v1.yaml` parity)
     model_name_or_path: str = DEFAULT_MODEL_ID
@@ -256,6 +268,7 @@ def load_train_config(
         }
         merged.update(smoke_overrides)
 
+    explicit_keys: set[str] = set()
     for item in overrides:
         if "=" not in item:
             raise ValueError(f"Expected key=value in --override, got {item!r}")
@@ -265,8 +278,11 @@ def load_train_config(
             raise ValueError(f"Unknown --override key {key!r}")
         parsed_val = yaml.safe_load(raw_str)
         merged[key] = _coerce_value(key, parsed_val, valid_fields[key])
+        explicit_keys.add(key)
 
-    return TrainConfig(**merged)
+    cfg = TrainConfig(**merged)
+    apply_gpu_profile_defaults(cfg, explicit_keys=explicit_keys)
+    return cfg
 
 
 def build_optimizer(
@@ -378,7 +394,7 @@ class OfflineGRPOTrainer:
         self.device = (
             torch.device(device)
             if device is not None
-            else next(model.parameters()).device
+            else resolve_text_device(model)
         )
         self.backbone, self.lm_head, self.softcap, self.logit_scale = extract_text_backbone_and_head(model)
         pad_id = getattr(tokenizer, "pad_token_id", None)
@@ -970,6 +986,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         choices=("preflight", "prepare-data", "train", "eval", "run-all"),
         help="Pipeline stage to execute.",
     )
+    parser.add_argument(
+        "--gpu-profile",
+        choices=("auto", "a100_40gb", "a100_80gb", "h100_80gb"),
+        default=None,
+        help="GPU profile: auto (detects A100 40GB/80GB or H100 80GB), a100_40gb, a100_80gb, or h100_80gb.",
+    )
+    parser.add_argument(
+        "--quantization",
+        choices=("auto", "bf16", "nf4_experts"),
+        default=None,
+        help="Quantization mode: auto (nf4_experts on A100 40GB, bf16 on 80GB), bf16, or nf4_experts.",
+    )
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="YAML config path.")
     parser.add_argument("--mode", choices=("A", "B"), default=None, help="Mode A (on-policy) or Mode B (pre-scored).")
     parser.add_argument("--dataset", default=None, help="Mode B local JSONL path or HF dataset repo ID.")
@@ -999,7 +1027,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_arg_parser()
     args = parser.parse_args(argv)
 
-    cfg = load_train_config(args.config, overrides=args.override, smoke=args.smoke)
+    cli_overrides = list(args.override)
+    if args.gpu_profile is not None:
+        cli_overrides.append(f"gpu_profile={args.gpu_profile}")
+    if args.quantization is not None:
+        cli_overrides.append(f"quantization_mode={args.quantization}")
+    cfg = load_train_config(args.config, overrides=cli_overrides, smoke=args.smoke)
     if args.mode is not None:
         cfg.mode = args.mode
     if args.dataset is not None:
@@ -1014,6 +1047,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cfg.resume = args.resume
 
     hf_token = os.environ.get("HF_TOKEN") or None
+    _, resolved_quant_mode = resolve_gpu_profile(cfg)
 
     if args.command == "preflight":
         report = run_preflight_checks(
@@ -1052,6 +1086,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             include_base_comparison=cfg.eval_include_base,
             dry_run=args.dry_run,
             smoke=args.smoke,
+            quantization_mode=resolved_quant_mode,
+            cfg=cfg,
+            hf_token=hf_token,
         )
         sys.stdout.write(json.dumps(summary, indent=2) + "\n")
         return 0
@@ -1140,6 +1177,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 include_base_comparison=cfg.eval_include_base,
                 dry_run=args.dry_run,
                 smoke=args.smoke,
+                quantization_mode=resolved_quant_mode,
+                cfg=cfg,
+                hf_token=hf_token,
             )
             result["eval"] = eval_summary
             ckpt_mgr.sync_file_to_drive(Path(cfg.output_dir) / "eval_reports" / "eval_bridge_summary.json")

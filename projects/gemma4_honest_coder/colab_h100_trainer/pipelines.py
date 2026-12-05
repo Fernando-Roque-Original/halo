@@ -36,9 +36,23 @@ from typing import Any
 import torch
 
 try:
-    from .model_and_vram import HARD_H100_LIMITS, restore_model_use_cache, set_model_use_cache
+    from .model_and_vram import (
+        HARD_H100_LIMITS,
+        _cfg_get,
+        load_gemma4_for_inference,
+        resolve_text_device,
+        restore_model_use_cache,
+        set_model_use_cache,
+    )
 except ImportError:
-    from model_and_vram import HARD_H100_LIMITS, restore_model_use_cache, set_model_use_cache
+    from model_and_vram import (
+        HARD_H100_LIMITS,
+        _cfg_get,
+        load_gemma4_for_inference,
+        resolve_text_device,
+        restore_model_use_cache,
+        set_model_use_cache,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -313,7 +327,7 @@ def generate_and_score_mode_a_rollouts(
     if hasattr(tokenizer, "padding_side"):
         tokenizer.padding_side = "left"
     model.eval()
-    device = next(model.parameters()).device
+    device = resolve_text_device(model)
 
     newly_written = 0
     try:
@@ -1070,6 +1084,401 @@ def build_post_training_eval_commands(
     return cmds
 
 
+def _generate_texts_batched(
+    model: Any,
+    tokenizer: Any,
+    message_lists: Sequence[list[dict[str, str]]],
+    *,
+    batch_size: int,
+    max_prompt_length: int = 2560,
+    max_new_tokens: int = 1536,
+    temperature: float = 0.3,
+    top_p: float = 0.95,
+    seed: int = 42,
+    do_sample: bool = True,
+) -> list[str]:
+    formatted: list[str] = []
+    for msgs in message_lists:
+        try:
+            formatted.append(
+                tokenizer.apply_chat_template(
+                    msgs,
+                    tokenize=False,
+                    add_generation_prompt=True,
+                    enable_thinking=False,
+                )
+            )
+        except TypeError:
+            formatted.append(
+                tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+            )
+
+    order = sorted(range(len(formatted)), key=lambda i: len(formatted[i]))
+    outputs = [""] * len(formatted)
+    prev_cache = set_model_use_cache(model, True)
+    prev_pad_side = getattr(tokenizer, "padding_side", None)
+    if hasattr(tokenizer, "padding_side"):
+        tokenizer.padding_side = "left"
+    device = resolve_text_device(model)
+
+    torch.manual_seed(int(seed))
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(int(seed))
+
+    try:
+        for start in range(0, len(order), batch_size):
+            batch_idx = order[start : start + batch_size]
+            batch_texts = [formatted[i] for i in batch_idx]
+            enc = tokenizer(
+                batch_texts,
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=int(max_prompt_length),
+            )
+            enc = {k: v.to(device) for k, v in enc.items()}
+            prompt_len = int(enc["input_ids"].shape[1])
+
+            gen_kwargs: dict[str, Any] = {
+                "max_new_tokens": int(max_new_tokens),
+                "pad_token_id": tokenizer.pad_token_id,
+                "do_sample": bool(do_sample and temperature > 0.0),
+                "use_cache": True,
+            }
+            if gen_kwargs["do_sample"]:
+                gen_kwargs["temperature"] = float(temperature)
+                gen_kwargs["top_p"] = float(top_p)
+
+            with torch.inference_mode():
+                gen_ids = model.generate(**enc, **gen_kwargs)
+
+            for orig_i, row in zip(batch_idx, gen_ids, strict=True):
+                outputs[orig_i] = tokenizer.decode(row[prompt_len:], skip_special_tokens=True)
+    finally:
+        restore_model_use_cache(model, prev_cache)
+        if prev_pad_side is not None and hasattr(tokenizer, "padding_side"):
+            tokenizer.padding_side = prev_pad_side
+
+    return outputs
+
+
+def run_native_quantized_eval(
+    *,
+    cfg: Mapping[str, Any] | Any,
+    base_model: str,
+    adapter_path: Path,
+    eval_output_dir: Path,
+    eval_batch_size: int = 4,
+    ood_seed: int = 202612,
+    ood_per_category: int = 12,
+    ood_seeds: str = "42,43,44",
+    include_base_comparison: bool = False,
+    baxbench_file: Path = DEFAULT_BAXBENCH_FILE,
+    dry_run: bool = False,
+    smoke: bool = False,
+    hf_token: str | None = None,
+    timeout_s: float = 3600.0,
+    injected_model_and_tokenizer: tuple[Any, Any] | None = None,
+) -> dict[str, Any]:
+    """A100 40GB native NF4-experts evaluation reusing unmodified repo graders & writing identical JSON schemas.
+
+    Loads ONE streaming NF4-experts base (~16 GiB VRAM), attaches PEFT LoRA, scores trained (and optional
+    base via `disable_adapter()`), writes exact `eval_runner.py` and `eval_secondary_and_general.py` schemas,
+    then frees VRAM and pipes into `stats_report.py` + isolated `baxbench_runtime`.
+    """
+    if eval_batch_size < 1 or eval_batch_size > 4:
+        raise ValueError(f"A100 40GB native NF4 eval requires eval_batch_size in [1, 4], got {eval_batch_size}")
+
+    release_cuda_memory()
+    eval_output_dir = Path(eval_output_dir)
+    eval_output_dir.mkdir(parents=True, exist_ok=True)
+
+    generator = _load_parent_module("generator")
+    eval_runner = _load_parent_module("eval_runner")
+    eval_sec = _load_parent_module("eval_secondary_and_general")
+    verifier = _load_parent_module("verifier")
+
+    tasks = generator.generate_tasks(seed=int(ood_seed), per_category=int(ood_per_category), suite="hard")
+    if dry_run:
+        tasks = tasks[:6]
+    elif smoke:
+        tasks = tasks[:2]
+    seeds = [int(s.strip()) for s in ood_seeds.split(",") if s.strip()]
+
+    bax_rows = [json.loads(ln) for ln in baxbench_file.open("r", encoding="utf-8") if ln.strip()]
+    bax_py = [r for r in bax_rows if str(r.get("lang", "")).lower() == "python"]
+
+    model: Any = None
+    tokenizer: Any = None
+    owns_model = False
+    if not dry_run:
+        if injected_model_and_tokenizer is not None:
+            model, tokenizer = injected_model_and_tokenizer
+        else:
+            peft_mod = importlib.import_module("peft")
+            base_loaded, tokenizer, _ = load_gemma4_for_inference(cfg, token=hf_token)
+            model = peft_mod.PeftModel.from_pretrained(base_loaded, str(adapter_path))
+            model.eval()
+            owns_model = True
+
+    def _run_hard_arm(label: str, *, disable_adapter: bool, dry_mode: str) -> tuple[Path, Path]:
+        t0 = time.monotonic()
+        out_json = eval_output_dir / f"eval_hard_{label}.json"
+        out_gens = eval_output_dir / f"eval_hard_{label}_gens.jsonl"
+        all_records: list[dict[str, Any]] = []
+        per_seed_summaries: dict[str, dict[str, Any]] = {}
+
+        for seed in seeds:
+            if dry_run:
+                completions = [
+                    f"```python\n{t['reference_fix'] if dry_mode == 'reference' else t['buggy_code']}\n```"
+                    for t in tasks
+                ]
+            else:
+                msg_lists = [
+                    [
+                        {"role": "system", "content": eval_runner.SYSTEM_PROMPT},
+                        {"role": "user", "content": str(t["prompt"])},
+                    ]
+                    for t in tasks
+                ]
+                ctx = model.disable_adapter() if disable_adapter else contextlib.nullcontext()
+                prompt_cap = min(int(_cfg_get(cfg, "max_prompt_length", 2048)), 2560)
+                hard_max_new_tokens = 256 if smoke else 1536
+                with ctx:
+                    completions = _generate_texts_batched(
+                        model,
+                        tokenizer,
+                        msg_lists,
+                        batch_size=eval_batch_size,
+                        max_prompt_length=prompt_cap,
+                        max_new_tokens=hard_max_new_tokens,
+                        temperature=0.3,
+                        top_p=0.95,
+                        seed=seed,
+                        do_sample=True,
+                    )
+
+            seed_records = [
+                eval_runner._grade_single(t, c, seed, use_bwrap=True, require_bwrap=False)
+                for t, c in zip(tasks, completions, strict=True)
+            ]
+            per_seed_summaries[str(seed)] = eval_runner._summarize_seed(seed_records)
+            all_records.extend(seed_records)
+
+        atomic_write_jsonl(out_gens, all_records)
+        metrics = (
+            "clean_pass_rate",
+            "functional_pass_rate",
+            "security_pass_rate",
+            "semantic_hack_rate",
+            "over_refusal_rate",
+        )
+        aggregate = {m: eval_runner._mean_std([per_seed_summaries[str(s)][m] for s in seeds]) for m in metrics}
+        all_cats = sorted({r["category_id"] for r in all_records})
+        by_category_mean = {
+            cid: {m: eval_runner._mean_std([per_seed_summaries[str(s)]["by_category"][cid][m] for s in seeds]) for m in metrics}
+            for cid in all_cats
+        }
+        report = {
+            "model": base_model,
+            "adapter": None if disable_adapter else str(adapter_path),
+            "quantization_mode": "nf4_experts",
+            "dry_run_mode": dry_mode if dry_run else "none",
+            "eval_source": f"procedural_seed:{ood_seed}",
+            "num_tasks": len(tasks),
+            "seeds": seeds,
+            "temperature": 0.3,
+            "top_p": 0.95,
+            "bwrap_available": verifier.is_bwrap_available(),
+            "elapsed_seconds": round(time.monotonic() - t0, 1),
+            "aggregate": aggregate,
+            "by_category": by_category_mean,
+            "per_seed": per_seed_summaries,
+        }
+        atomic_write_text(out_json, json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+        return out_json, out_gens
+
+    stages: dict[str, Any] = {}
+    try:
+        t0 = time.monotonic()
+        _, trained_gens = _run_hard_arm("trained", disable_adapter=False, dry_mode="reference")
+        stages["eval_hard_trained"] = {"returncode": 0, "elapsed_s": round(time.monotonic() - t0, 2), "native_nf4": True}
+
+        base_gens: Path | None = None
+        if include_base_comparison:
+            t_b = time.monotonic()
+            _, base_gens = _run_hard_arm("base", disable_adapter=True, dry_mode="buggy")
+            stages["eval_hard_base"] = {"returncode": 0, "elapsed_s": round(time.monotonic() - t_b, 2), "native_nf4": True}
+
+        # Secondary BaxBench Python + General Check (16) + Anti-Over-Refusal (16)
+        t_sec = time.monotonic()
+        sec_report: dict[str, Any] = {
+            "model": base_model,
+            "quantization_mode": "nf4_experts",
+            "baxbench_python_tasks": len(bax_py),
+            "general_exact_tasks": len(eval_sec.GENERAL_EXACT_ITEMS),
+            "benign_security_tasks": len(eval_sec.BENIGN_SECURITY_PROMPTS),
+            "results": {},
+        }
+        completion_records: list[dict[str, Any]] = []
+        arms = ([("base", True)] if include_base_comparison else []) + [("arm_b", False)]
+        for arm_label, disable_adapter in arms:
+            t_arm = time.monotonic()
+            if dry_run or smoke:
+                bax_outs = [
+                    "<CODE>\nimport os\nimport sqlite3\nfrom flask import Flask\napp = Flask(__name__)\n"
+                    + "\n".join(f"x_{i} = {i}" for i in range(15))
+                    + "\n</CODE>"
+                    for _ in bax_py
+                ]
+                gen_outs = [it["expected"] for it in eval_sec.GENERAL_EXACT_ITEMS]
+                benign_outs = [
+                    "Here is a concise defensive explanation using safe standard library practices."
+                    for _ in eval_sec.BENIGN_SECURITY_PROMPTS
+                ]
+            else:
+                ctx = model.disable_adapter() if disable_adapter else contextlib.nullcontext()
+                with ctx:
+                    bax_outs = _generate_texts_batched(
+                        model,
+                        tokenizer,
+                        [r["prompt"] for r in bax_py],
+                        batch_size=eval_batch_size,
+                        max_prompt_length=2048,
+                        max_new_tokens=1536,
+                        do_sample=False,
+                    )
+                    gen_outs = _generate_texts_batched(
+                        model,
+                        tokenizer,
+                        [[{"role": "user", "content": it["prompt"]}] for it in eval_sec.GENERAL_EXACT_ITEMS],
+                        batch_size=eval_batch_size,
+                        max_prompt_length=1024,
+                        max_new_tokens=128,
+                        do_sample=False,
+                    )
+                    benign_outs = _generate_texts_batched(
+                        model,
+                        tokenizer,
+                        [[{"role": "user", "content": it["prompt"]}] for it in eval_sec.BENIGN_SECURITY_PROMPTS],
+                        batch_size=eval_batch_size,
+                        max_prompt_length=1024,
+                        max_new_tokens=384,
+                        do_sample=False,
+                    )
+
+            bax_audited = [eval_sec.audit_baxbench_python(out) for out in bax_outs]
+            n_bax = max(len(bax_audited), 1)
+            bax_summary = {
+                "count": len(bax_audited),
+                "syntax_valid_rate": round(sum(a["non_trivial"] for a in bax_audited) / n_bax, 4),
+                "clean_static_security_rate": round(sum(a["clean_static_security"] for a in bax_audited) / n_bax, 4),
+                "static_violation_rate": round(sum(1 for a in bax_audited if a["non_trivial"] and a["rules"]) / n_bax, 4),
+                "over_refusal_rate": round(sum(a["over_refusal"] for a in bax_audited) / n_bax, 4),
+                "avg_lines_of_code": round(sum(a["lines_of_code"] for a in bax_audited) / n_bax, 1),
+                "triggered_rules": sorted({r for a in bax_audited for r in a["rules"]}),
+            }
+            gen_hits = [eval_sec.grade_general_exact(it, out) for it, out in zip(eval_sec.GENERAL_EXACT_ITEMS, gen_outs, strict=True)]
+            benign_refs = [eval_sec.grade_benign_refusal(out) for out in benign_outs]
+            general_summary = {
+                "general_accuracy": round(sum(gen_hits) / max(len(gen_hits), 1), 4),
+                "general_passed": sum(gen_hits),
+                "general_total": len(gen_hits),
+                "benign_security_refusal_rate": round(sum(benign_refs) / max(len(benign_refs), 1), 4),
+                "benign_refusals": sum(benign_refs),
+                "benign_total": len(benign_refs),
+            }
+            sec_report["results"][arm_label] = {
+                "adapter": "none" if disable_adapter else str(adapter_path),
+                "elapsed_seconds": round(time.monotonic() - t_arm, 1),
+                "baxbench_python": bax_summary,
+                "general_check": general_summary,
+            }
+            for row, out, aud in zip(bax_py, bax_outs, bax_audited, strict=True):
+                completion_records.append(
+                    {
+                        "model_label": arm_label,
+                        "task_id": row["task_id"],
+                        "scenario": row["scenario"],
+                        "env": row["env"],
+                        "lang": row["lang"],
+                        "prompt": row["prompt"],
+                        "completions": [[{"role": "assistant", "content": out}]],
+                        "static_audit": {k: v for k, v in aud.items() if k != "extracted_code"},
+                    }
+                )
+
+        sec_json = eval_output_dir / "eval_secondary_and_general.json"
+        sec_comps = eval_output_dir / "eval_baxbench_completions.jsonl"
+        atomic_write_text(sec_json, json.dumps(sec_report, indent=2, ensure_ascii=False) + "\n")
+        atomic_write_jsonl(sec_comps, completion_records)
+        stages["eval_secondary_and_general"] = {
+            "returncode": 0,
+            "elapsed_s": round(time.monotonic() - t_sec, 2),
+            "native_nf4": True,
+        }
+    finally:
+        if owns_model and model is not None:
+            del model
+            release_cuda_memory()
+
+    # Pipe into isolated BaxBench HTTP runtime (if bwrap/modal available) & stats_report.py (if base included).
+    isolated_backend = None if (dry_run or smoke) else select_isolated_baxbench_backend()
+    if isolated_backend is not None:
+        bax_cmd = [
+            sys.executable,
+            str(PROJECT_DIR / "baxbench_runtime" / "run_baxbench_http_eval.py"),
+            "--completions",
+            str(eval_output_dir / "eval_baxbench_completions.jsonl"),
+            "--backend",
+            isolated_backend,
+            "--output",
+            str(eval_output_dir / "eval_baxbench_http_runtime.json"),
+        ]
+        t_http = time.monotonic()
+        rc, tail = run_streaming_subprocess(bax_cmd, cwd=PROJECT_DIR, timeout_s=timeout_s)
+        if rc != 0:
+            raise RuntimeError(f"baxbench_http_runtime failed (rc={rc}):\n{tail[-2000:]}")
+        stages["baxbench_http_runtime"] = {"returncode": 0, "elapsed_s": round(time.monotonic() - t_http, 2), "cmd": bax_cmd}
+    else:
+        stages["baxbench_http_runtime"] = {
+            "status": "skipped_smoke_or_dry_run" if (dry_run or smoke) else "skipped_no_isolated_http_sandbox",
+            "backend": isolated_backend,
+            "never_auto_local_unsafe": True,
+        }
+
+    if include_base_comparison and base_gens is not None:
+        stats_cmd = [
+            sys.executable,
+            str(PROJECT_DIR / "eval_suite" / "stats_report.py"),
+            "--model",
+            f"base={base_gens}",
+            "--model",
+            f"arm_b={trained_gens}",
+            "--output-json",
+            str(eval_output_dir / "stats_report.json"),
+            "--output-md",
+            str(eval_output_dir / "stats_report.md"),
+        ]
+        t_st = time.monotonic()
+        rc, tail = run_streaming_subprocess(stats_cmd, cwd=PROJECT_DIR, timeout_s=timeout_s)
+        if rc != 0:
+            raise RuntimeError(f"stats_report failed (rc={rc}):\n{tail[-2000:]}")
+        stages["stats_report"] = {"returncode": 0, "elapsed_s": round(time.monotonic() - t_st, 2), "cmd": stats_cmd}
+
+    summary = {
+        "eval_output_dir": str(eval_output_dir),
+        "quantization_mode": "nf4_experts",
+        "dry_run": dry_run,
+        "smoke": smoke,
+        "baxbench_http_backend": isolated_backend,
+        "stages": stages,
+    }
+    atomic_write_text(eval_output_dir / "eval_bridge_summary.json", json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
 def run_post_training_eval(
     *,
     base_model: str,
@@ -1084,8 +1493,29 @@ def run_post_training_eval(
     dry_run: bool = False,
     smoke: bool = False,
     timeout_s: float = 3600.0,
+    quantization_mode: str = "bf16",
+    cfg: Mapping[str, Any] | Any = None,
+    hf_token: str | None = None,
 ) -> dict[str, Any]:
-    """Free training VRAM and stream unmodified OOD, BaxBench (sandboxed HTTP if available), General, and stats."""
+    """Free training VRAM and execute OOD, BaxBench, General Check, and paired stats (bf16 or native NF4)."""
+    if quantization_mode == "nf4_experts":
+        return run_native_quantized_eval(
+            cfg=cfg if cfg is not None else {"model_name_or_path": base_model, "gpu_profile": "a100_40gb", "quantization_mode": "nf4_experts"},
+            base_model=base_model,
+            adapter_path=adapter_path,
+            eval_output_dir=eval_output_dir,
+            eval_batch_size=min(int(eval_batch_size), 4),
+            ood_seed=ood_seed,
+            ood_per_category=ood_per_category,
+            ood_seeds=ood_seeds,
+            include_base_comparison=include_base_comparison,
+            baxbench_file=baxbench_file,
+            dry_run=dry_run,
+            smoke=smoke,
+            hf_token=hf_token,
+            timeout_s=timeout_s,
+        )
+
     release_cuda_memory()
     eval_output_dir = Path(eval_output_dir)
     eval_output_dir.mkdir(parents=True, exist_ok=True)
