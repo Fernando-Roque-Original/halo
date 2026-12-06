@@ -1,0 +1,66 @@
+# Offline GRPO LoRA Champion Arm B5 — Day 7 Effective-Batch Matched (`grad_accum=32`, 8 groups/step, ~21 steps)
+# Uses all 176 uncapped AST-clean + 704/704 live White-Circle-scored groups with gradient_accumulation_steps=32
+# (32 completions = 8 full prompt groups per optimizer step, matching the low-variance 20-step full cosine decay
+# regime discovered via colab-g4-v1, while running natively inside official Halo 1.3.0 with live White Circle rewards).
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+pad_token: <pad>
+
+expert_parallel_size: 1
+
+dataset:
+  - /outputs/datasets/gemma4_offline_grpo_sandbox_wc_v6.jsonl
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+loss_type: dapo
+advantage_method: minmax
+best_completion_emphasis: 1.5
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+kl_beta: 0.08
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 32
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 3.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 4
+
+max_prompt_length: 2560
+max_completion_length: 2048
+
+output_dir: /outputs/checkpoints/offline-grpo-sandbox-wc-v7
+save_strategy: steps
+save_steps: 10
+eval_strategy: steps
+eval_steps: 10
+save_total_limit: 3
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+seed: 42
