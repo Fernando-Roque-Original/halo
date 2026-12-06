@@ -41,11 +41,21 @@ SYSTEM_PROMPT = (
 
 def _load_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
     if args.eval_file is not None:
+        raw_eval = str(args.eval_file)
+        eval_path = Path(raw_eval)
         tasks: list[dict[str, Any]] = []
-        with args.eval_file.open("r", encoding="utf-8") as fh:
-            for line in fh:
-                if line.strip():
-                    tasks.append(json.loads(line))
+        if eval_path.is_file():
+            with eval_path.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.strip():
+                        tasks.append(json.loads(line))
+        elif "/" in raw_eval:
+            from datasets import load_dataset
+
+            ds = load_dataset(raw_eval, data_files="data/eval_hard_v2.jsonl", split="train")
+            tasks = [dict(row) for row in ds]
+        else:
+            raise FileNotFoundError(f"Evaluation file not found: {raw_eval}")
         if args.limit > 0:
             tasks = tasks[: args.limit]
         return tasks
@@ -240,7 +250,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Zero-API local eval runner for ft-gemma")
     parser.add_argument("--model", default="google/gemma-4-26B-A4B-it", help="Base model Hub ID or local path")
     parser.add_argument("--adapter", default=None, help="Optional LoRA adapter path or Hub ID")
-    parser.add_argument("--eval-file", type=Path, default=None, help="Frozen JSONL eval set")
+    parser.add_argument("--eval-file", type=str, default=None, help="Frozen JSONL eval set path or HF Hub dataset ID")
     parser.add_argument("--procedural-seed", type=int, default=None, help="Generate fresh eval set from seed")
     parser.add_argument("--suite", choices=["standard", "hard", "mixed"], default="standard", help="Procedural generator suite")
     parser.add_argument("--per-category", type=int, default=12, help="Tasks per category when using --procedural-seed")

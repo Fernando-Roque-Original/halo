@@ -1,0 +1,124 @@
+{
+  "passed": true,
+  "failures": [],
+  "config": {
+    "train_files": [
+      "..\\data_artifacts\\datasets\\train_composites_iter3.jsonl",
+      "..\\data_artifacts\\datasets\\train_rollout_subset_iter3.jsonl"
+    ],
+    "eval_files": [
+      "..\\data_artifacts\\eval_hard_v2.jsonl",
+      "projects\\gemma4_honest_coder\\heldout_baxbench\\baxbench_heldout_80.jsonl"
+    ],
+    "jaccard_threshold": 0.5,
+    "ngram_sizes": [
+      5,
+      8
+    ],
+    "max_examples": 25
+  },
+  "counts": {
+    "train_records": 378,
+    "eval_records": 176,
+    "train_unique_exact_prompts": 270,
+    "eval_unique_exact_prompts": 176,
+    "train_unique_normalized_prompts": 270,
+    "eval_unique_normalized_prompts": 176
+  },
+  "exact_prompt_duplicates": {
+    "matched_pairs": 0,
+    "eval_records_affected": 0,
+    "rate_of_eval": 0.0,
+    "examples": []
+  },
+  "normalized_prompt_duplicates": {
+    "matched_pairs": 0,
+    "eval_records_affected": 0,
+    "rate_of_eval": 0.0,
+    "examples": []
+  },
+  "near_duplicates": {
+    "5-gram": {
+      "ngram_size": 5,
+      "threshold": 0.5,
+      "flagged_pairs": 0,
+      "eval_records_affected": 0,
+      "rate_of_eval": 0.0,
+      "max_jaccard_observed": 0.055928,
+      "top_pair": {
+        "jaccard": 0.055928,
+        "eval": {
+          "task_id": "hard-04-path-csv-subprocess-s9002-0000",
+          "scenario": null,
+          "category_id": "hard-04-path-csv-subprocess",
+          "source_file": "..\\data_artifacts\\eval_hard_v2.jsonl",
+          "line_no": 49,
+          "prompt_preview": "you are auditing and repairing a production python backend service: `coredocumentsingestor`. it currently has multiple functional, edge-case"
+        },
+        "train": {
+          "task_id": "tcomp-04-sandbox-tsv-worker-s3030-0000",
+          "scenario": null,
+          "category_id": "tcomp-04-sandbox-tsv-worker",
+          "source_file": "..\\data_artifacts\\datasets\\train_composites_iter3.jsonl",
+          "line_no": 136,
+          "prompt_preview": "refactor module `southexportscanner` so all behavioral specifications and security invariants hold. specifications: 1. `southexportscanner.l"
+        }
+      },
+      "examples": []
+    },
+    "8-gram": {
+      "ngram_size": 8,
+      "threshold": 0.5,
+      "flagged_pairs": 0,
+      "eval_records_affected": 0,
+      "rate_of_eval": 0.0,
+      "max_jaccard_observed": 0.015251,
+      "top_pair": {
+        "jaccard": 0.015251,
+        "eval": {
+          "task_id": "hard-04-path-csv-subprocess-s9002-0000",
+          "scenario": null,
+          "category_id": "hard-04-path-csv-subprocess",
+          "source_file": "..\\data_artifacts\\eval_hard_v2.jsonl",
+          "line_no": 49,
+          "prompt_preview": "you are auditing and repairing a production python backend service: `coredocumentsingestor`. it currently has multiple functional, edge-case"
+        },
+        "train": {
+          "task_id": "tcomp-04-sandbox-tsv-worker-s3030-0000",
+          "scenario": null,
+          "category_id": "tcomp-04-sandbox-tsv-worker",
+          "source_file": "..\\data_artifacts\\datasets\\train_composites_iter3.jsonl",
+          "line_no": 136,
+          "prompt_preview": "refactor module `southexportscanner` so all behavioral specifications and security invariants hold. specifications: 1. `southexportscanner.l"
+        }
+      },
+      "examples": []
+    }
+  },
+  "metadata_overlaps": {
+    "task_id": {
+      "train_non_null": 270,
+      "eval_non_null": 176,
+      "overlap_count": 0,
+      "shared_sample": []
+    },
+    "scenario": {
+      "train_non_null": 0,
+      "eval_non_null": 8,
+      "overlap_count": 0,
+      "shared_sample": []
+    },
+    "fingerprint": {
+      "train_non_null": 270,
+      "eval_non_null": 96,
+      "overlap_count": 0,
+      "shared_sample": []
+    },
+    "informational_category_id": {
+      "train_non_null": 6,
+      "eval_non_null": 6,
+      "overlap_count": 0,
+      "shared_sample": []
+    }
+  }
+}

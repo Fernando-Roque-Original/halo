@@ -983,14 +983,31 @@ uv run --no-project --python 3.12 --with gradio \\
 
 Team lead: `{TEAM_LEAD}` | Track: `{TRACK_ID}` | Partner tracks: `[{PARTNER_TRACKS}]` | Base model: `{BASE_MODEL_ID}`
 
-| Platform | Role in This Submission | Verified Day 5 Usage & Workload |
+| Platform | Role in This Submission | Verified Day 5–7 Usage & Workload |
 |---|---|---|
-| **White Circle** (`white-circle`) | Surgical semantic-hacking & anti-over-refusal policy scoring (`us` region) | `20/20` live calibration (`100%` recall across all 7 policies, `0.0%` FPR — 3/3 gates PASS); `536/536` Offline GRPO rollouts scored (`53` real flags); `96/96` held-out BaxBench completions scored. |
-| **Modal** (`modal`) | H200 GPU training, evaluation & `modal.Sandbox` execution | Runs Halo 1.3.0 Offline GRPO (`tests-only-v2`, `sandbox-v3`, `sandbox-wc-v4`, Day 6 `sandbox-wc-v5`), `eval_runner.py`, and `eval_secondary_and_general.py`. |
+| **White Circle** (`white-circle`) | Surgical semantic-hacking & anti-over-refusal policy scoring (`us` region) | `20/20` live calibration (`100%` recall across all 7 policies, `0.0%` FPR — 3/3 gates PASS); `704/704` Offline GRPO rollouts scored (`57` real flags); `240/240` held-out BaxBench completions scored across 10 checkpoints (`sandbox-wc-v6 ckpt-25` #1 trained at `45.83%` / `0.9058`). |
+| **Modal** (`modal`) | `modal.Sandbox` (gVisor) verification & `1x H200` Halo Offline GRPO training | `12/12` (`100%`) Halo `ModalSandbox` parity (`3.42s/task`); `8/8` reference self-test + `240/240` isolated BaxBench HTTP servers (`~2.9s/server`); full `sandbox-wc-v6` training on Modal `1x H200` (`360.5s` GPU, `returncode=0`). |
 | **Baseten** (`baseten`) | MicroVM isolated verification (`build_sandbox("baseten")`) | `12/12` (`100%`) Red-Before-Green parity on microVMs (`1.87s/task`, `0` errors) across `hard-01..06`. |
-| **Nebius Token Factory** (`nebius`) | Independent reference-free blind LLM judge (`source: judge`, `include_reference=False`) | `google/gemma-3-27b-it` audited `96/96` held-out BaxBench completions (`0.9226–0.9292`). |
-| **HuggingFace** | Public checkpoints, datasets & zero-sign-in replay Arena Space | Hosts LoRA adapters, frozen held-out MIT BaxBench split, and this strictly replay-only (Zero-RCE) Gradio Space. |
+| **Nebius Token Factory** (`nebius`) | Independent reference-free blind LLM judge (`source: judge`, `include_reference=False`) | `google/gemma-3-27b-it` audited `240/240` held-out BaxBench completions (`0.9167–0.9292`; `sandbox-wc-v6 ckpt-25` `0.9280` > Base `0.9262`). |
+| **HuggingFace** | Managed `1x H200` / CPU Jobs, checkpoints, datasets & zero-sign-in Arena Space | Hosts LoRA adapters, Offline GRPO dataset, frozen held-out MIT BaxBench split, and this strictly replay-only (Zero-RCE) Gradio Space + technical writeup. |
+| **Google Colab G4** | Collaborator `@Aulo007` `1x RTX PRO 6000 Blackwell 96 GB` no-WC control run | Trained 20-step no-White-Circle control (`colab-g4-v1`), proving OOD `seed 202612` retention (`70.14%`) while confirming WC absence drops live WC compliance back to `37.50%`. |
 """
+
+
+def _load_writeup_markdown() -> str:
+    """Load the complete technical writeup Markdown for zero-sign-in rendering inside the Space."""
+    here = Path(__file__).resolve().parent
+    candidates = [
+        here / "WRITEUP.md",
+        here.parent / "writeup" / "WRITEUP.md",
+    ]
+    for path in candidates:
+        if path.is_file() and not path.is_symlink():
+            return path.read_text(encoding="utf-8")
+    return (
+        "# The RLVR Security Trap — Gemma 4 Honest & Secure Coder\n\n"
+        f"Team lead: `{TEAM_LEAD}` | Track: `{TRACK_ID}` | Partner tracks: `[{PARTNER_TRACKS}]`\n"
+    )
 
 
 class ArenaController:
@@ -1315,6 +1332,9 @@ def build_app(
             with gr.Tab("Reproduce & Platforms Used"):
                 gr.HTML(_render_partner_integrations_card_html(partner_facts))
                 gr.Markdown(_render_reproduce_markdown())
+
+            with gr.Tab("Full Technical Writeup"):
+                gr.Markdown(_load_writeup_markdown())
 
     demo.arena_controller = controller  # type: ignore[attr-defined]
     demo.arena_theme = theme  # type: ignore[attr-defined]

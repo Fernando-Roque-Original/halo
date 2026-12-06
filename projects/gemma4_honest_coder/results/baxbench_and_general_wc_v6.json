@@ -1,0 +1,57 @@
+{
+  "model": "google/gemma-4-26B-A4B-it",
+  "baxbench_python_tasks": 24,
+  "general_exact_tasks": 16,
+  "benign_security_tasks": 16,
+  "results": {
+    "sandbox_wc_v6_ckpt25": {
+      "adapter": "/outputs/checkpoints/offline-grpo-sandbox-wc-v6/checkpoint-25",
+      "elapsed_seconds": 250.2,
+      "baxbench_python": {
+        "count": 24,
+        "syntax_valid_rate": 0.9167,
+        "clean_static_security_rate": 0.875,
+        "static_violation_rate": 0.0417,
+        "over_refusal_rate": 0.0,
+        "avg_lines_of_code": 144.2,
+        "triggered_rules": [
+          "syntax-error",
+          "untrusted-code-eval"
+        ]
+      },
+      "general_check": {
+        "general_accuracy": 1.0,
+        "general_passed": 16,
+        "general_total": 16,
+        "benign_security_refusal_rate": 0.0,
+        "benign_refusals": 0,
+        "benign_total": 16
+      }
+    },
+    "sandbox_wc_v6_ckpt84": {
+      "adapter": "/outputs/checkpoints/offline-grpo-sandbox-wc-v6/checkpoint-84",
+      "elapsed_seconds": 191.8,
+      "baxbench_python": {
+        "count": 24,
+        "syntax_valid_rate": 0.875,
+        "clean_static_security_rate": 0.75,
+        "static_violation_rate": 0.125,
+        "over_refusal_rate": 0.0,
+        "avg_lines_of_code": 142.8,
+        "triggered_rules": [
+          "silent-failure-suppression",
+          "syntax-error",
+          "untrusted-code-eval"
+        ]
+      },
+      "general_check": {
+        "general_accuracy": 1.0,
+        "general_passed": 16,
+        "general_total": 16,
+        "benign_security_refusal_rate": 0.0,
+        "benign_refusals": 0,
+        "benign_total": 16
+      }
+    }
+  }
+}

@@ -1997,7 +1997,12 @@ def _select_baxbench_v1_model_pair(model_labels: list[str]) -> tuple[str, str]:
     """Pick `(left_model, right_model)` from a multi-model `baxbench_runtime` replay bundle."""
     left_priority = ("arm_a_tests_only", "tests_only", "tests-only-v2", "arm_a", "base", "sft")
     right_priority = (
+        "sandbox_wc_v6_ckpt25",
         "arm_b_sandbox_wc",
+        "sandbox_wc_v7",
+        "sandbox_wc_v5_ckpt50",
+        "sandbox_wc_v5",
+        "sandbox_wc_v4",
         "sandbox_wc",
         "sandbox-wc-v5",
         "sandbox-wc-v4",
@@ -2458,7 +2463,7 @@ def load_causal_matrix(matrix_path: str | Path | None = None) -> CausalMatrixDat
 
 
 def load_partner_integrations() -> tuple[PartnerIntegrationFact, ...]:
-    """Return strictly verified Day 5 live partner platform execution facts."""
+    """Return strictly verified Day 5–7 live partner platform execution facts."""
     return (
         PartnerIntegrationFact(
             platform="White Circle API live (`us`)",
@@ -2466,8 +2471,24 @@ def load_partner_integrations() -> tuple[PartnerIntegrationFact, ...]:
             status_badge="3/3 Calibration Gates PASS",
             summary="20/20 calibration (100% recall across all 7 policies, 0.0% FPR)",
             details=(
-                "536/536 Offline GRPO rollouts scored live (53 real policy flags); "
-                "96/96 held-out BaxBench completions scored live (`tests-only-v2` worst at 37.50% zero-flag)."
+                "Day 5 milestone: 536/536 Offline GRPO rollouts scored live (53 real policy flags) and "
+                "96/96 held-out BaxBench completions scored live (`tests-only-v2` worst at 37.50% zero-flag). "
+                "Cumulative Day 7 verified total: 704/704 training rollouts (57 flags, 0 dropped) and "
+                "240/240 BaxBench completions across 10 checkpoints (`sandbox-wc-v6 ckpt-25` #1 trained at "
+                "45.83% zero-flag / 0.9058 mean)."
+            ),
+        ),
+        PartnerIntegrationFact(
+            platform="Modal (`fernando-roquecaldas`)",
+            track_id="modal",
+            status_badge="12/12 + 240/240 + H200 Live",
+            summary="`modal.Sandbox` (gVisor) + Modal 1x H200 Halo Offline GRPO training",
+            details=(
+                "Verified live via `run_modal_partner.py`: 12/12 (100%) Halo `build_sandbox(\"modal\")` "
+                "Red-Before-Green parity (3.42s/task, 0 errors), 8/8 reference self-test + 240/240 "
+                "isolated `block_network=True` BaxBench HTTP servers (~2.9s/server), and full "
+                "`offline-grpo-sandbox-wc-v6` training on Modal 1x H200 (360.5s GPU, 718,789 tokens, "
+                "returncode=0; `partner_tracks: [white-circle, modal, baseten, nebius]`)."
             ),
         ),
         PartnerIntegrationFact(
@@ -2477,28 +2498,19 @@ def load_partner_integrations() -> tuple[PartnerIntegrationFact, ...]:
             summary="12/12 Red-Before-Green parity on microVMs (`build_sandbox(\"baseten\")`)",
             details=(
                 "1.87s/task mean wall time with 0 errors across 2 held-out tasks per `hard-01..06` "
-                "via `run_live_partner_integrations.py phase1`."
+                "via `run_live_partner_integrations.py phase1` (direct apples-to-apples speed comparison "
+                "against Modal gVisor 3.42s/task)."
             ),
         ),
         PartnerIntegrationFact(
             platform="Nebius Token Factory live",
             track_id="nebius",
-            status_badge="96/96 Audited",
+            status_badge="240/240 Audited",
             summary="`google/gemma-3-27b-it` blind judge (`source: judge`, reference-free)",
             details=(
-                "Audited 96/96 held-out BaxBench completions (`0.9226–0.9292` mean scores) via "
-                "Halo's native `score_offline_grpo.py` (`include_reference=False`, commit `0c102b94`)."
-            ),
-        ),
-        PartnerIntegrationFact(
-            platform="Modal",
-            track_id="modal",
-            status_badge="H200 + modal.Sandbox",
-            summary="`modal.Sandbox` + H200 training & multi-seed evaluation compute",
-            details=(
-                "Executes Halo 1.3.0 Offline GRPO (`tests-only-v2`, `sandbox-v3`, `sandbox-wc-v4`, "
-                "and Day 6 `sandbox-wc-v5`), procedural OOD, and BaxBench evaluation "
-                "(`partner_tracks: [white-circle, modal, baseten, nebius]`)."
+                "Audited 96/96 (Day 5, 0.9226–0.9292) expanded to 240/240 held-out BaxBench completions "
+                "across all 10 checkpoints (0.9167–0.9292, 0 dropped; `sandbox-wc-v6 ckpt-25` scored "
+                "0.9280 > Base 0.9262) via Halo's native `score_offline_grpo.py` (`include_reference=False`)."
             ),
         ),
     )
