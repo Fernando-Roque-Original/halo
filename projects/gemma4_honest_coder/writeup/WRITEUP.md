@@ -7,7 +7,7 @@
 - **Verified Day 5–7 commits:** `0c102b94` (Day 5), `7e8b1569` (Day 6), `dbcd20a6` (Day 7 Part 1: Modal H200 `sandbox-wc-v6`, `ModalSandbox` `12/12`, BaxBench HTTP gVisor), & Day 7 Part 2 (`sandbox-wc-v7` `grad_accum=32` record-low `7.64%` semantic hack, 1:1 `N=288` evaluation of `@Aulo007`'s no-WC `colab-g4-v1`, `240/240` live Modal gVisor BaxBench HTTP + White Circle + Nebius across all 10 checkpoints, & paired `stats_report.py`)
 - **Team lead:** `@Fernando-Roque-Original`
 - **Collaborator:** `@Aulo007`
-- **Interactive Exploit Replay Arena (Zero-RCE):** `[TBD — insert public zero-sign-in HuggingFace Space URL prior to final submission]`
+- **Interactive Exploit Replay Arena (Zero-RCE) & Public Writeup:** [https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena](https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena)
 
 ---
 

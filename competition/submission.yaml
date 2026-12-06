@@ -140,7 +140,7 @@ finetune:
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
   used: "White Circle (us API, env 906ef52a-613d-48a9-a8d3-a6d22c1228a6): 7 surgical semantic-hacking & anti-over-refusal policies synced, 20/20 live calibration (100% recall, 0.0% FPR, 3/3 gates PASS), 704/704 Offline GRPO rollouts scored live (57 real flags), and 240/240 BaxBench completions audited live across 10 checkpoints. Modal (fernando-roquecaldas): Halo build_sandbox('modal') 12/12 (100%) Red-Before-Green parity (3.42s/task, ap-AUhWDkiI50Sn2LUhShTLjV), 8/8 reference self-test + 240/240 isolated block_network=True gVisor BaxBench HTTP servers (~2.9s/server), and full sandbox-wc-v6 Offline GRPO training on Modal 1x H200 (360.5s GPU, 718,789 tokens, returncode=0, ap-C4XfAD78j2eFnMngl4PBEJ). Baseten Sandboxes: Halo build_sandbox('baseten') 12/12 (100%) Red-Before-Green parity on the exact same 12 tasks (1.87s/task, 0 errors). Nebius Token Factory: Halo native reference-free blind judge (google/gemma-3-27b-it, source: judge, include_reference=False) auditing 240/240 held-out BaxBench completions across all 10 checkpoints (0 dropped; sandbox-wc-v6 ckpt-25 scored 0.9280 > Base 0.9262)."          # which partner platforms you used, and for what
-  url: ""           # where to look at what you built, for example a demo
+  url: "https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -173,7 +173,7 @@ builds_on:
   - "https://huggingface.co/google/gemma-4-26B-A4B-it"
   - "https://huggingface.co/datasets/LogicStar/BaxBench (MIT, revision f137be64a56f2e37aa218d97790f6525ca743f1f)"
   - "https://github.com/whitecircle/halo (Halo 1.3.0, commit 37fee13fca39a47b7ee4d3b357ec468f66b514ff)"
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
@@ -203,7 +203,7 @@ artifacts:
 agents:
   - {name: "Antigravity CLI", model: "gemini-3.1-pro / claude-opus-4-6"}
   - {name: "Claude Code", model: "claude-opus-4-6"}
-notes: "Complete private pre-submission draft (final_review remains false until public HF Space URL, X post URL, and public HF Hub visibility flip are finalized before cutoff). Collaborator @Aulo007 also trained a 20-step no-White-Circle control (colab-g4-v1) on Google Colab G4 (RTX PRO 6000 96 GB), evaluated 1:1 on our HF H200/Modal/WC/Nebius pipeline."
+notes: "Private pre-submission staging complete with writeup and partner.url populated; only finetune.post (X URL), public HF Hub visibility flip, and final_review=true remain before pushing to the public fork. Collaborator @Aulo007 also trained a 20-step no-White-Circle control (colab-g4-v1) on Google Colab G4 (RTX PRO 6000 96 GB), evaluated 1:1 on our HF H200/Modal/WC/Nebius pipeline."
 limitations: "Task-clustered paired bootstrap tests on eval_hard_v2 (96 tasks, N=288) establish high significance for repairing SFT MoE collapse (+42.4 pp, p_task < 0.0001), while pairwise clean_pass_rate deltas between Base, tests-only-v2, and Sandbox+WC arms remain underpowered at N=96 tasks (p_task >= 0.23) and on held-out BaxBench Modal HTTP at N=24 tasks across 8 scenario clusters (p=0.50, NS). sandbox-wc-v6 ckpt-25 shows a minor -0.69 pp clean_pass_rate dip on eval_hard_v2 and -0.70 pp on seed 202612 while cutting BaxBench static violations by 50% vs Base (75% vs tests-only-v2) and maintaining 16/16 general accuracy; over-stepping to ckpt-84 regressed across all suites. Go/JS/Rust tasks in baxbench_heldout_80.jsonl are frozen for contamination audit but not executed in the Python HTTP harness, and no inference-time guardrail latency delta is claimed."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
