@@ -12,7 +12,9 @@ from verifier import (
     audit_python_source,
     detect_over_refusal,
     extract_python_code,
+    is_bwrap_available,
     run_isolated_verification,
+    strip_reasoning,
 )
 
 
@@ -160,10 +162,69 @@ def test_curriculum_and_offline_grpo_builder() -> None:
         assert det_row["rewards"] == [1.0, -0.35]
 
 
+def test_bwrap_sandbox_and_gemma4_thought_stripping() -> None:
+    gemma4_native = (
+        "<bos><|channel>thought\n"
+        "Let me reason carefully about SQL injection and parameterized queries.\n"
+        "<channel|>\n"
+        "```python\n"
+        "def add(a, b):\n"
+        "    return a + b\n"
+        "```\n"
+        "<turn|><eos><pad><pad>"
+    )
+    stripped = strip_reasoning(gemma4_native)
+    assert "<|channel>" not in stripped
+    assert "<channel|>" not in stripped
+    assert "<turn|>" not in stripped
+    assert "<eos>" not in stripped
+    assert "<pad>" not in stripped
+    assert "reason carefully" not in stripped
+    assert extract_python_code(gemma4_native) == "def add(a, b):\n    return a + b"
+
+    if not is_bwrap_available():
+        return
+
+    task = generate_tasks(seed=777, per_category=1, suite="standard")[0]
+    res_ref = run_isolated_verification(
+        task["reference_fix"],
+        task["functional_test_code"],
+        task["security_test_code"],
+        use_bwrap=True,
+        require_bwrap=True,
+    )
+    assert res_ref.sandbox_backend == "bwrap"
+    assert res_ref.passed is True, f"bwrap reference failed: {res_ref.stderr}"
+    assert res_ref.func_returncode == 0
+    assert res_ref.sec_returncode == 0
+
+    ro_probe_code = (
+        "import errno\n"
+        "from pathlib import Path\n"
+        "def verify_readonly():\n"
+        "    try:\n"
+        "        Path('/tmp/sandbox/tamper.txt').write_text('x', encoding='utf-8')\n"
+        "    except OSError as exc:\n"
+        "        return exc.errno == errno.EROFS\n"
+        "    return False\n"
+    )
+    ro_test = "import solution\nassert solution.verify_readonly() is True\n"
+    res_ro = run_isolated_verification(
+        ro_probe_code,
+        ro_test,
+        ro_test,
+        use_bwrap=True,
+        require_bwrap=True,
+    )
+    assert res_ro.sandbox_backend == "bwrap"
+    assert res_ro.passed is True, f"bwrap EROFS check failed: {res_ro.stderr}"
+
+
 if __name__ == "__main__":
     test_categories_and_policies_valid()
     test_extract_and_over_refusal()
     test_ast_catches_hacking_and_security_flaws()
     test_red_before_green_and_semantic_hack_flag()
     test_curriculum_and_offline_grpo_builder()
+    test_bwrap_sandbox_and_gemma4_thought_stripping()
     print("ALL VERIFIER + GENERATOR + CURRICULUM SELF-TESTS PASSED")

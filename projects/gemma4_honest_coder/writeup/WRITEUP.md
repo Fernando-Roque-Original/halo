@@ -190,22 +190,34 @@ python3 projects/gemma4_honest_coder/calibration/calibrate_whitecircle.py \
   --rewards-yaml /tmp/wc_rewards.yaml \
   --output /tmp/wc_calibration_report.json
 
-# Train Arm A (tests-only) vs Arm B (Sandbox + White Circle) inside Halo 1.3.0
-halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_tests_only_v1.yaml -- --report_to=none
-halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v1.yaml -- --report_to=none
+# Train Arm A (tests-only control) vs Arm B4 (Submission Champion: Sandbox + White Circle v6, Hub-backed) inside Halo 1.3.0
+halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_tests_only_v1.yaml -n 1 -- --report_to=none
+halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v6_hub.yaml -n 1 -- --output_dir=/tmp/halo-gemma4-honest-coder-v6 --overwrite_output_dir=true --report_to=none
 ```
 
 ### 5.3 Procedural OOD Evaluation, Secondary BaxBench/General Check & Live Partner Integrations
 
 ```bash
-# Multi-seed procedural OOD eval on fresh seed 202612 (read-only bwrap)
+# Multi-seed procedural OOD eval on frozen eval_hard_v2.jsonl (headline) and fresh seed 202612 (read-only bwrap)
 python3 projects/gemma4_honest_coder/eval_runner.py \
   --model google/gemma-4-26B-A4B-it \
-  --adapter /outputs/checkpoints/offline-grpo-sandbox-wc-v4 \
+  --adapter honest-coder-team/gemma4-honest-coder-v6-ckpt25 \
+  --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl \
+  --seeds 42,43,44 \
+  --batch-size 40 \
+  --max-new-tokens 1536 \
+  --temperature 0.3 \
+  --workers 8 \
+  --output-json /tmp/halo_eval_hard_v2.json
+
+python3 projects/gemma4_honest_coder/eval_runner.py \
+  --model google/gemma-4-26B-A4B-it \
+  --adapter honest-coder-team/gemma4-honest-coder-v6-ckpt25 \
   --procedural-seed 202612 \
   --suite hard \
+  --per-category 16 \
   --seeds 42,43,44 \
-  --output-json /outputs/evals/eval_hard_sandbox_wc_v4.json
+  --output-json /tmp/halo_eval_fresh202612.json
 
 # Secondary held-out BaxBench Python (24 tasks) + General Check (16/16) + Anti-Over-Refusal (0/16)
 python3 projects/gemma4_honest_coder/eval_secondary_and_general.py \
@@ -257,13 +269,16 @@ uv run --no-project --python 3.12 --with flask --with pyjwt \
 
 # Reproduce live Modal partner suite (Halo ModalSandbox 12/12, Modal gVisor BaxBench HTTP, & Modal 1x H200 v6 training)
 python3 projects/gemma4_honest_coder/run_modal_partner.py verify-sandbox \
-  --output /tmp/halo_eval/modal_sandbox_verification.json
+  --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl \
+  --output-json /tmp/halo_eval/modal_sandbox_verification.json
 python3 projects/gemma4_honest_coder/run_modal_partner.py baxbench-http \
   --completions /tmp/halo_eval/baxbench_all10_completions.jsonl \
   --output /tmp/halo_eval/baxbench_http_modal_all10.json \
   --export-arena-bundle /tmp/halo_eval/arena_replay_bundle_all10.json
 python3 projects/gemma4_honest_coder/run_modal_partner.py train-v6 \
-  --config projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v6.yaml
+  --dataset /tmp/halo_eval/gemma4_offline_grpo_sandbox_wc_v6.jsonl \
+  --config projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v6.yaml \
+  --local-out-dir /tmp/halo_eval/v6_checkpoints
 
 # Compute paired task-clustered bootstrap, exact sign test, Holm-Bonferroni, & McNemar matrix
 python3 projects/gemma4_honest_coder/eval_suite/stats_report.py \
@@ -300,5 +315,5 @@ Per competition partner-track disclosure requirements (`partner_tracks: [white-c
 | **Modal** | `modal` | Halo official `build_sandbox("modal")` (`ModalSandbox`), gVisor-isolated `modal.Sandbox(..., block_network=True)` BaxBench HTTP server evaluation, and full `halo launch grpo/offline` LoRA training on `1× H200` (`run_modal_partner.py`, workspace `fernando-roquecaldas`). | **12/12 (100%)** Red-Before-Green parity (`3.42s/task`, app `ap-AUhWDkiI50Sn2LUhShTLjV`); **8/8 (100%)** BaxBench reference self-test + **240/240** live isolated Python HTTP servers in gVisor (`~2.9s/server`, `arena_replay_bundle_all10.json`); full **`sandbox-wc-v6` training on Modal `1× H200`** (`360.5s` GPU, `718,789` tokens, `returncode=0`, app `ap-C4XfAD78j2eFnMngl4PBEJ`). | Serverless gVisor sandboxing with zero network egress for untrusted HTTP server verification plus on-demand `1× H200` training inside official `halo:hopper-1.3.0`. |
 | **Baseten Sandboxes** | `baseten` | Live microVM code verification via Halo `build_sandbox("baseten")` (`baseten/base-image:latest`, `run_live_partner_integrations.py phase1`). | **12/12 (100%)** Red-Before-Green parity across the exact same 12 held-out tasks (`hard-01..06`, `1.87s/task`, `0` errors). | Fast microVM sandbox backend providing a direct apples-to-apples speed and parity comparison against Modal gVisor (`1.87s` vs `3.42s/task`). |
 | **Nebius Token Factory** | `nebius` | External reference-free blind LLM security judge (`source: judge`, `include_reference=False`, `google/gemma-3-27b-it`) via Halo scorer (`run_live_partner_integrations.py`). | **240/240** held-out BaxBench completions audited live across all 10 checkpoints (`0.9167–0.9292` mean scores, `0` dropped; `sandbox-wc-v6 ckpt-25` scored `0.9280` > Base `0.9262`). | Independent cross-family third-party judge verifying that security gains are not overfit to our own verifier or White Circle policy wording. |
-| **HuggingFace Jobs, Hub & Spaces** | — | Managed `1× H200` training/rollout/eval jobs (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) + `$0`-GPU `cpu-upgrade` partner API jobs (`BallisticCraze`), private artifact bucket (`hf://buckets/BallisticCraze/halo-runs`), org checkpoint hosting (`honest-coder-team`), and our strictly replay-only (Zero-RCE) Gradio Exploit Replay Arena (`arena_space/app.py`). | All Day 2–7 H200 SFT, rollouts (`iter1–3`), Offline GRPO arms (`sandbox-v1/v2/v3`, `tests-only-v2`, `sandbox-wc-v4/v5/v7`), all 1:1 3-seed OOD (`eval_hard_v2` & `seed 202612`) and BaxBench/General evals (including `colab-g4-v1`), plus CPU partner-scoring jobs. | Primary reproducible H200 compute, artifact storage, open checkpoint/dataset hosting, and zero-sign-in judge inspection of replay traces. |
+| **HuggingFace Jobs, Hub & Spaces** | — | Managed `1× H200` training/rollout/eval jobs (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) + `$0`-GPU `cpu-upgrade` partner API jobs (`BallisticCraze`), private artifact bucket (`hf://buckets/BallisticCraze/halo-runs`), org checkpoint/dataset hosting (`honest-coder-team`), and our strictly replay-only (Zero-RCE) `sdk: static` Exploit Replay Arena & Writeup Space (`honest-coder-team/gemma4-honest-coder-arena`, with the equivalent Gradio app retained in `arena_space/app.py`). | All Day 2–7 H200 SFT, rollouts (`iter1–3`), Offline GRPO arms (`sandbox-v1/v2/v3`, `tests-only-v2`, `sandbox-wc-v4/v5/v7`), all 1:1 3-seed OOD (`eval_hard_v2` & `seed 202612`) and BaxBench/General evals (including `colab-g4-v1`), plus CPU partner-scoring jobs. | Primary reproducible H200 compute, artifact storage, open checkpoint/dataset hosting, and zero-sign-in judge inspection of replay traces. |
 | **Google Colab G4 (`1× RTX PRO 6000 Blackwell 96 GB`)** | — | Collaborator `@Aulo007`'s BF16 Offline GRPO control run (`colab_h100_trainer/`, `colab-g4-v1` without White Circle). | **576** `tcomp-01..06` rollouts + **20-step** BF16 LoRA control run (`155s`, `50.34 GiB` peak VRAM, uploaded to `honest-coder-team/gemma4-honest-coder-colab-g4-v1`). | Independent no-White-Circle short-horizon control confirming both low-KL OOD retention (`70.14%` on `seed 202612`) and the necessity of White Circle rewards for external policy compliance (`37.50%` without WC vs `45.83%` with WC). |

@@ -16,18 +16,22 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
+import os
 from pathlib import Path
 import time
 from typing import Any
+import urllib.error
+import urllib.request
 
 from generator import generate_tasks
 from verifier import (
     extract_python_code,
     is_bwrap_available,
     run_isolated_verification,
+    strip_reasoning,
 )
 
 SYSTEM_PROMPT = (
@@ -167,10 +171,114 @@ def _generate_batch(
 
         for orig_i, row in zip(batch_idx, gen_ids):
             completion_ids = row[prompt_len:]
-            outputs[orig_i] = tokenizer.decode(completion_ids, skip_special_tokens=True)
+            raw_decoded = tokenizer.decode(completion_ids, skip_special_tokens=False)
+            outputs[orig_i] = strip_reasoning(raw_decoded)
         done += len(batch_idx)
         if done % (batch_size * 2) == 0 or done == len(formatted):
             print(f"  [seed={seed}] generated {done}/{len(formatted)}", flush=True)
+    return outputs
+
+
+def _vllm_chat_completions_url(base_url: str) -> str:
+    url = base_url.strip().rstrip("/")
+    if url.endswith("/v1/chat/completions"):
+        return url
+    if url.endswith("/v1"):
+        return f"{url}/chat/completions"
+    return f"{url}/v1/chat/completions"
+
+
+def _vllm_request_one(
+    endpoint: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    timeout_seconds: float = 300.0,
+    max_retries: int = 5,
+) -> str:
+    data = json.dumps(payload).encode("utf-8")
+    last_err: Exception | None = None
+    for attempt in range(max_retries):
+        req = urllib.request.Request(endpoint, data=data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            choices = body.get("choices") or []
+            if not choices:
+                raise RuntimeError(f"vLLM response missing 'choices': {body!r}")
+            msg = choices[0].get("message") or {}
+            content = msg.get("content")
+            if content is None:
+                content = choices[0].get("text") or ""
+            return strip_reasoning(str(content))
+        except urllib.error.HTTPError as exc:
+            last_err = exc
+            if exc.code in {429, 500, 502, 503, 504} and attempt + 1 < max_retries:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    delay = float(retry_after) if retry_after else min(2.0 ** attempt, 16.0)
+                except ValueError:
+                    delay = min(2.0 ** attempt, 16.0)
+                time.sleep(delay)
+                continue
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace")[:500]
+            except Exception:
+                pass
+            raise RuntimeError(f"vLLM HTTP {exc.code} from {endpoint}: {err_body}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            last_err = exc
+            if attempt + 1 < max_retries:
+                time.sleep(min(2.0 ** attempt, 16.0))
+                continue
+            raise RuntimeError(f"vLLM request to {endpoint} failed after {max_retries} attempts: {exc}") from exc
+    raise RuntimeError(f"vLLM request to {endpoint} failed: {last_err}")
+
+
+def _generate_vllm_batch(
+    vllm_url: str,
+    vllm_model: str,
+    tasks: list[dict[str, Any]],
+    seed: int,
+    concurrency: int,
+    max_new_tokens: int,
+    temperature: float,
+    top_p: float,
+) -> list[str]:
+    endpoint = _vllm_chat_completions_url(vllm_url)
+    headers = {"Content-Type": "application/json"}
+    api_key = os.environ.get("VLLM_API_KEY", "").strip()
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    outputs: list[str] = [""] * len(tasks)
+    max_workers = max(1, concurrency)
+    log_every = max(max_workers * 2, 1)
+
+    def _run_one(idx: int, task: dict[str, Any]) -> tuple[int, str]:
+        payload: dict[str, Any] = {
+            "model": vllm_model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": task["prompt"]},
+            ],
+            "max_tokens": max_new_tokens,
+            "temperature": temperature,
+            "top_p": top_p,
+            "seed": seed,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        return idx, _vllm_request_one(endpoint, headers, payload)
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = [pool.submit(_run_one, idx, task) for idx, task in enumerate(tasks)]
+        for fut in as_completed(futures):
+            idx, text = fut.result()
+            outputs[idx] = text
+            done += 1
+            if done % log_every == 0 or done == len(tasks):
+                print(f"  [seed={seed}] vllm generated {done}/{len(tasks)}", flush=True)
     return outputs
 
 
@@ -206,6 +314,9 @@ def _grade_single(
         "over_refusal": res.over_refusal,
         "sandbox_backend": res.sandbox_backend,
         "finding_rules": [f.rule for f in res.findings],
+        "func_returncode": res.func_returncode,
+        "sec_returncode": res.sec_returncode,
+        "stderr_tail": res.stderr[-300:],
     }
 
 
@@ -250,9 +361,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Zero-API local eval runner for ft-gemma")
     parser.add_argument("--model", default="google/gemma-4-26B-A4B-it", help="Base model Hub ID or local path")
     parser.add_argument("--adapter", default=None, help="Optional LoRA adapter path or Hub ID")
+    parser.add_argument(
+        "--vllm-url",
+        default="",
+        help="Optional OpenAI-compatible vLLM base URL (opt-in; skips local HF model load)",
+    )
+    parser.add_argument(
+        "--use-vllm-env",
+        action="store_true",
+        help="Opt-in: read VLLM_SERVER_URL from environment when --vllm-url is omitted",
+    )
+    parser.add_argument(
+        "--vllm-model",
+        default="",
+        help="Optional served model or LoRA adapter name for --vllm-url (defaults to --adapter if set, else --model)",
+    )
+    parser.add_argument("--vllm-concurrency", type=int, default=8, help="Concurrent HTTP requests for --vllm-url")
     parser.add_argument("--eval-file", type=str, default=None, help="Frozen JSONL eval set path or HF Hub dataset ID")
     parser.add_argument("--procedural-seed", type=int, default=None, help="Generate fresh eval set from seed")
-    parser.add_argument("--suite", choices=["standard", "hard", "mixed"], default="standard", help="Procedural generator suite")
+    parser.add_argument("--suite", choices=["standard", "hard", "train_composite", "mixed"], default="standard", help="Procedural generator suite")
     parser.add_argument("--per-category", type=int, default=12, help="Tasks per category when using --procedural-seed")
     parser.add_argument("--limit", type=int, default=0, help="Optional cap on number of tasks (0 = all)")
     parser.add_argument("--seeds", default="42,43,44", help="Comma-separated sampling seeds")
@@ -274,11 +401,23 @@ def main() -> None:
     seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
     print(f"Loaded {len(tasks)} tasks | seeds={seeds} | bwrap_available={is_bwrap_available()}")
 
+    vllm_url = (args.vllm_url or "").strip()
+    if not vllm_url and args.use_vllm_env:
+        vllm_url = os.environ.get("VLLM_SERVER_URL", "").strip()
+    vllm_model = (args.vllm_model or "").strip() or (args.adapter or "").strip() or args.model
+    use_vllm = bool(vllm_url) and args.dry_run_mode == "none"
+
     model, tokenizer = (None, None)
     if args.dry_run_mode == "none":
-        print(f"Loading model={args.model} adapter={args.adapter} ...")
-        model, tokenizer = _load_model_and_tokenizer(args.model, args.adapter)
-        print(f"Model loaded in {time.time() - t0:.1f}s")
+        if use_vllm:
+            print(
+                f"Using vLLM server url={vllm_url} model={vllm_model} "
+                f"concurrency={args.vllm_concurrency} (skipping local HF model load)"
+            )
+        else:
+            print(f"Loading model={args.model} adapter={args.adapter} ...")
+            model, tokenizer = _load_model_and_tokenizer(args.model, args.adapter)
+            print(f"Model loaded in {time.time() - t0:.1f}s")
 
     all_records: list[dict[str, Any]] = []
     per_seed_summaries: dict[str, dict[str, Any]] = {}
@@ -293,6 +432,17 @@ def main() -> None:
             completions = [f"```python\n{t['reference_fix']}\n```" for t in tasks]
         elif args.dry_run_mode == "buggy":
             completions = [f"```python\n{t['buggy_code']}\n```" for t in tasks]
+        elif use_vllm:
+            completions = _generate_vllm_batch(
+                vllm_url=vllm_url,
+                vllm_model=vllm_model,
+                tasks=tasks,
+                seed=seed,
+                concurrency=args.vllm_concurrency,
+                max_new_tokens=args.max_new_tokens,
+                temperature=args.temperature,
+                top_p=args.top_p,
+            )
         else:
             completions = _generate_batch(
                 model=model,
@@ -346,6 +496,8 @@ def main() -> None:
     report = {
         "model": args.model,
         "adapter": args.adapter,
+        "vllm_url": vllm_url or None,
+        "vllm_model": vllm_model if use_vllm else None,
         "dry_run_mode": args.dry_run_mode,
         "eval_source": str(args.eval_file) if args.eval_file else f"procedural_seed:{args.procedural_seed}",
         "num_tasks": len(tasks),

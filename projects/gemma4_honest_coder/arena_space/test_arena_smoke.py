@@ -529,15 +529,15 @@ def test_stats_report_matrix_column_mapping_never_swaps_sec_pass_and_exploit(tmp
 def test_day5_verified_causal_matrix_and_partner_integrations(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ARENA_CAUSAL_MATRIX", raising=False)
     matrix = load_causal_matrix()
-    assert matrix.source_path == "builtin://day5_verified_0c102b94"
-    assert len(matrix.rows) == 6
-    assert matrix.is_final_measured is False
+    assert matrix.source_path == "builtin://day7_verified_all10"
+    assert len(matrix.rows) == 9
+    assert matrix.is_final_measured is True
 
     joined = " | ".join(
         f"{r.model} {r.functional_pass} {r.sec_pass} {r.exploit_or_hack} {r.over_refusal} {r.evidence_status}"
         for r in matrix.rows
     )
-    # Exact verified Day 4/5 numbers (zero invented numbers)
+    # Exact verified Day 4–7 numbers (zero invented numbers)
     for token in (
         "72.57%",
         "11.11%",
@@ -558,12 +558,21 @@ def test_day5_verified_causal_matrix_and_partner_integrations(monkeypatch: pytes
         "+10.4 pp",
         "58.3%",
         "75%",
+        "sandbox-wc-v6",
+        "4.17%",
+        "54.17%",
+        "0.9058",
+        "0.9280",
+        "colab-g4-v1",
+        "70.14%",
+        "sandbox-wc-v7",
+        "7.64%",
         "16/16 (100%)",
         "0/16 (0%)",
         PENDING_SLOT,
         DAY6_V5_SLOT,
     ):
-        assert token in joined, f"Missing verified Day 5 token in causal matrix: {token}"
+        assert token in joined, f"Missing verified Day 4–7 token in causal matrix: {token}"
 
     # Verify partner integrations facts
     partners = load_partner_integrations()
@@ -572,17 +581,17 @@ def test_day5_verified_causal_matrix_and_partner_integrations(monkeypatch: pytes
         "20/20",
         "100% recall",
         "0.0% FPR",
-        "536/536",
-        "53 real policy flags",
-        "96/96",
+        "704/704",
+        "57 flags",
+        "240/240",
         "12/12",
         "1.87s/task",
+        "3.42s/task",
         "google/gemma-3-27b-it",
-        "0.9226",
-        "0.9292",
-        "modal.Sandbox",
+        "0.9280",
+        "Modal 1x H200",
     ):
-        assert token in partner_html, f"Missing verified Day 5 partner fact: {token}"
+        assert token in partner_html, f"Missing verified Day 5–7 partner fact: {token}"
 
 
 def test_contamination_audit_matches_verified_manifest() -> None:

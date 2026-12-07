@@ -138,7 +138,7 @@ def main() -> None:
     parser.add_argument("--per-category", type=int, default=12, help="Tasks per category")
     parser.add_argument("--output", type=Path, required=True, help="Output JSONL path")
     parser.add_argument("--disjoint-from", type=Path, default=None, help="Optional JSONL whose fingerprints to exclude")
-    parser.add_argument("--verify", action="store_true", help="Run 100% Red-Before-Green verification")
+    parser.add_argument("--verify", action="store_true", help="Run 100%% Red-Before-Green verification")
     parser.add_argument("--verify-sample", type=int, default=0, help="Verify N tasks evenly across categories")
     parser.add_argument("--workers", type=int, default=6, help="Parallel verification workers")
     args = parser.parse_args()

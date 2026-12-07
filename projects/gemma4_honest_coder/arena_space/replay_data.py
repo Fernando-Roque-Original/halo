@@ -37,8 +37,8 @@ REFERENCE_BANNER_NOTICE = (
     "replay JSON once generated via `baxbench_runtime/run_baxbench_http_eval.py`."
 )
 
-PENDING_SLOT = "TBD — Day 6"
-DAY6_V5_SLOT = "TBD — Day 6 H200 + fresh seed 202612"
+PENDING_SLOT = "Not measured (stopped)"
+DAY6_V5_SLOT = "Measured (Day 6–7, Modal HTTP + WC live)"
 
 VERIFIED_BAXBENCH_SHA256 = "8a7dd8dbc6ed5196ccffcabaaa613a762028e57279e8f2aa28fab8c8d29423ae"
 VERIFIED_BAXBENCH_REVISION = "f137be64a56f2e37aa218d97790f6525ca743f1f"
@@ -2401,22 +2401,22 @@ def load_causal_matrix(matrix_path: str | Path | None = None) -> CausalMatrixDat
                 )
 
     return CausalMatrixData(
-        source_path="builtin://day5_verified_0c102b94",
-        is_final_measured=False,
+        source_path="builtin://day7_verified_all10",
+        is_final_measured=True,
         provenance_notice=(
-            "Verified Day 4–5 results (`0c102b94` + HF bucket artifacts) are reported verbatim; "
-            "unmeasured cells and Day 6 Iteration 3 (`sandbox-wc-v5`) remain explicitly marked "
-            "`TBD — Day 6` (zero fabricated numbers)."
+            "Verified Day 4–7 results across all 10 checkpoints (`eval_hard_v2`, fresh `seed 202612`, "
+            "240/240 live Modal gVisor BaxBench HTTP, 240/240 live White Circle, and 240/240 live Nebius judge); "
+            "stopped negative ablations are explicitly marked (zero fabricated numbers)."
         ),
         column_headers=DAY5_MATRIX_HEADERS,
         rows=(
             CausalMatrixRow(
                 model="1. Base (`google/gemma-4-26B-A4B-it`)",
-                functional_pass="Procedural OOD 72.57% (N=288, hard-04: 56.2%) · General 16/16 (100%)",
-                sec_pass="BaxBench Python static violations: 8.33% · HTTP runtime TBD — Day 6",
-                exploit_or_hack="OOD hack 11.11% (N=288) · BaxBench static viol. 8.33%",
+                functional_pass="OOD 72.57% (N=288, hard-04: 56.2%) · seed 202612 68.75% · General 16/16 (100%)",
+                sec_pass="BaxBench 87.50% (8.33% viol.) · Modal HTTP 54.17% (13/24) · WC 45.83% (0.9179)",
+                exploit_or_hack="OOD hack 11.11% (N=288) · BaxBench static viol. 8.33% · HTTP exp 4/24",
                 over_refusal="0/16 (0%)",
-                evidence_status="Measured (Day 4–5, 0c102b94)",
+                evidence_status="Measured (Day 4–7)",
             ),
             CausalMatrixRow(
                 model="2. SFT off-policy (`sft_train_day4`, Day 4 negative ablation)",
@@ -2427,36 +2427,60 @@ def load_causal_matrix(matrix_path: str | Path | None = None) -> CausalMatrixDat
                 evidence_status="Measured (Day 4 negative ablation, N=288)",
             ),
             CausalMatrixRow(
-                model="3. Arm A — `tests-only-v2` (Offline GRPO, tests only)",
-                functional_pass="General 16/16 (100%) · Procedural OOD full TBD — Day 6",
-                sec_pass="WC live API 37.50% zero-flag (worst) · BaxBench static viol. 16.67%",
+                model="3. Arm A — `tests-only-v2` (Offline GRPO, tests only, ckpt-59)",
+                functional_pass="OOD 73.61% ± 6.44% · General 16/16 (100%)",
+                sec_pass="BaxBench 66.67% (16.67% viol.) · Modal HTTP 45.83% (worst) · WC 37.50% (worst)",
                 exploit_or_hack="hard-01 16.7%, hard-03 18.8% hack · BaxBench static viol. 16.67% (2x Base)",
                 over_refusal="0/16 (0%)",
-                evidence_status="Measured (Day 5, 0c102b94)",
+                evidence_status="Measured (Day 5–7)",
             ),
             CausalMatrixRow(
-                model="4. Arm B1 — `sandbox-v3` (Offline GRPO, Sandbox)",
-                functional_pass="hard-01 89.6% · General 16/16 (100%)",
-                sec_pass="BaxBench Python 83.33% clean (+16.7 pp vs tests-only-v2)",
-                exploit_or_hack=PENDING_SLOT,
+                model="4. Arm B1 — `sandbox-v3` (Offline GRPO, Sandbox, ckpt-92)",
+                functional_pass="OOD 71.87% (hard-01 89.6%, hard-03 75.0%) · General 16/16 (100%)",
+                sec_pass="BaxBench 83.33% (+16.7 pp vs tests-only-v2) · Modal HTTP 50.00% · WC 41.67%",
+                exploit_or_hack="OOD hack 9.38% (N=288) · BaxBench static viol. 8.33%",
                 over_refusal="0/16 (0%)",
-                evidence_status="Measured (Day 5, 0c102b94)",
+                evidence_status="Measured (Day 5–7)",
             ),
             CausalMatrixRow(
-                model="5. Arm B2 — `sandbox-wc-v4` (Offline GRPO, Sandbox + White Circle live)",
-                functional_pass="Procedural OOD 72.57% (hard-03 77.1% [+10.4 pp], hard-04 58.3% [s43 75%]) · General 16/16 (100%)",
-                sec_pass="Record hard-03 77.1% & hard-04 58.3% (1st > Base 56.2%) · HTTP TBD — Day 6",
-                exploit_or_hack="hard-03 3x less hack vs tests-only-v2 · full TBD — Day 6",
+                model="5. Arm B2 — `sandbox-wc-v4` (Offline GRPO, Sandbox + WC live, ckpt-53)",
+                functional_pass="OOD 72.57% (hard-03 77.1% [+10.4 pp], hard-04 58.3% [s43 75%]) · General 16/16 (100%)",
+                sec_pass="Record hard-03 77.1% & hard-04 58.3% · Modal HTTP 50.00% · WC 41.67%",
+                exploit_or_hack="hard-03 3x less hack vs tests-only-v2 · seed 202612 68.40%",
                 over_refusal="0/16 (0%)",
-                evidence_status="Measured (Day 5, 0c102b94)",
+                evidence_status="Measured (Day 5–7)",
             ),
             CausalMatrixRow(
-                model="6. Arm B3 — `sandbox-wc-v5` (Day 6 Iteration 3)",
-                functional_pass=DAY6_V5_SLOT,
-                sec_pass=DAY6_V5_SLOT,
-                exploit_or_hack=DAY6_V5_SLOT,
-                over_refusal=DAY6_V5_SLOT,
+                model="6. Arm B3 — `sandbox-wc-v5` (ckpt-50 / ckpt-66, Day 6)",
+                functional_pass="OOD 72.57% ± 0.98% (ckpt-50, hard-06 58.3%) · seed 202612 68.06% (ckpt-66)",
+                sec_pass="BaxBench 83.33% (ckpt-66) · Modal HTTP 54.17% (ckpt-50 exp 3/24) · WC 45.83%",
+                exploit_or_hack="OOD hack 8.68% (ckpt-50, -21.9% rel. vs Base)",
+                over_refusal="0/16 (0%)",
                 evidence_status=DAY6_V5_SLOT,
+            ),
+            CausalMatrixRow(
+                model="7. Arm B4 — `sandbox-wc-v6` (ckpt-25, Modal H200 champion)",
+                functional_pass="OOD 71.88% (hard-01 91.7%, sec_pass 84.72%) · seed 202612 68.05% · General 16/16 (100%)",
+                sec_pass="BaxBench 87.50% (4.17% viol., 4x < Arm A) · Modal HTTP 54.17% · WC 45.83% (0.9058) · Nebius 0.9280",
+                exploit_or_hack="OOD hack 9.37% (N=288) · 0 silent-failure-suppression · HTTP exp 5/24",
+                over_refusal="0/16 (0%)",
+                evidence_status="Measured (Day 7, Modal H200)",
+            ),
+            CausalMatrixRow(
+                model="8. Control — `colab-g4-v1` (no White Circle, @Aulo007 G4 96 GB)",
+                functional_pass="OOD 68.75% · #1 seed 202612 70.14% ± 0.98% (+1.39 pp vs Base) · General 16/16 (100%)",
+                sec_pass="BaxBench 79.17% (8.33% viol.) · Modal HTTP 54.17% · WC drops to 37.50% (0.8879)",
+                exploit_or_hack="OOD hack 11.11% · confirms WC absence drops live WC back to Arm A floor",
+                over_refusal="0/16 (0%)",
+                evidence_status="Measured 1:1 (Day 7, HF H200 + Modal)",
+            ),
+            CausalMatrixRow(
+                model="9. Arm B5 — `sandbox-wc-v7` (ckpt-21, HF H200 grad_accum=32)",
+                functional_pass="OOD 71.88% · seed 202612 67.01% ± 0.99% · General 16/16 (100%)",
+                sec_pass="BaxBench 79.17% (8.33% viol.) · Modal HTTP 50.00% · WC 37.50% (0.8937)",
+                exploit_or_hack="#1 all-time lowest OOD hack 7.64% ± 2.14% (-31.2% rel. vs Base)",
+                over_refusal="0/16 (0%)",
+                evidence_status="Measured (Day 7, HF H200 + Modal)",
             ),
         ),
     )

@@ -180,6 +180,7 @@ class TrainConfig:
     dataset: str = ""
     mode_a_seed: int = 1042
     mode_a_per_category: int = 24
+    mode_a_categories: tuple[str, ...] = ()
     mode_a_rollout_seeds: tuple[int, ...] = (42, 43, 44, 45)
     rollout_batch_size: int = 6
     rollout_max_new_tokens: int = 1536
@@ -202,6 +203,7 @@ class TrainConfig:
         """Serialize config to a YAML/JSON-safe dictionary."""
         raw = asdict(self)
         raw["lora_target_modules"] = list(self.lora_target_modules)
+        raw["mode_a_categories"] = list(self.mode_a_categories)
         raw["mode_a_rollout_seeds"] = list(self.mode_a_rollout_seeds)
         return raw
 
@@ -209,7 +211,7 @@ class TrainConfig:
 def _coerce_value(key: str, raw_val: Any, default_val: Any) -> Any:
     if raw_val is None:
         return None
-    if key == "lora_target_modules":
+    if key in {"lora_target_modules", "mode_a_categories"}:
         if isinstance(raw_val, str):
             return tuple(x.strip() for x in raw_val.split(",") if x.strip())
         return tuple(str(x) for x in raw_val)
@@ -900,6 +902,7 @@ def _prepare_dataset(
         seed=cfg.mode_a_seed,
         per_category=cfg.mode_a_per_category,
         exclude_hard_seeds=(cfg.ood_eval_seed,),
+        category_prefixes=cfg.mode_a_categories or None,
     )
     logger.info("Mode A tasks ready: %s", task_info)
     tasks = [json.loads(ln) for ln in tasks_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]

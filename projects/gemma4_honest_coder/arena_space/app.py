@@ -706,7 +706,7 @@ def _render_whitecircle_html(left: ModelSideTrace, right: ModelSideTrace) -> str
 
 def _build_dynamic_kpi_cards(matrix: CausalMatrixData) -> str:
     """Render Tab 2 KPI summary cards dynamically from the loaded matrix (zero hardcoded overrides)."""
-    if matrix.source_path == "builtin://day5_verified_0c102b94":
+    if matrix.source_path == "builtin://day7_verified_all10":
         cards = [
             (
                 "Base OOD vs SFT Collapse (N=288)",
@@ -718,13 +718,13 @@ def _build_dynamic_kpi_cards(matrix: CausalMatrixData) -> str:
                 "Arm A (tests-only-v2) Trap",
                 "8.33% &rarr; 16.67%",
                 "color:#fca5a5;",
-                "2x BaxBench static violations & worst White Circle live score (37.50% zero-flag)",
+                "2x BaxBench static violations, worst Modal HTTP (45.83%) & WC live (37.50%)",
             ),
             (
-                "Arm B1/B2 Verified Gains",
-                "83.33% / 77.1%",
+                "Arm B4/B5 Verified Gains (v6 & v7)",
+                "4.17% / 7.64%",
                 "color:#6ee7b7;",
-                "sandbox-v3 BaxBench clean (+16.7 pp vs Arm A); sandbox-wc-v4 record hard-03 & hard-04 (58.3%)",
+                "v6 ckpt-25 cuts BaxBench viol. 4x vs Arm A (54.17% HTTP, 45.83% WC); v7 record 7.64% OOD hack",
             ),
             (
                 "General & Anti-Over-Refusal",

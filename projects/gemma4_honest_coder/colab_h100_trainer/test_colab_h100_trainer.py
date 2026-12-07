@@ -1785,3 +1785,28 @@ def test_cli_help_and_preflight_cpu(tmp_path: Path) -> None:
     cfg = load_train_config(DEFAULT_CONFIG_PATH)
     pf_direct = run_preflight_checks(cfg, require_gpu=False, output_dir=tmp_path / "pf_out")
     assert pf_direct["ok"] is True
+
+
+def test_mode_a_category_prefix_filtering(tmp_path: Path) -> None:
+    tasks_jsonl = tmp_path / "filtered_tasks.jsonl"
+    info = generate_mode_a_tasks(
+        tasks_jsonl,
+        seed=4040,
+        per_category=2,
+        exclude_hard_seeds=(202612,),
+        category_prefixes=("tcomp-03", "tcomp-04", "tcomp-06"),
+    )
+    assert info["total_tasks"] == 6
+    assert info["eval_overlap"] == 0
+    assert len(info["by_category"]) == 3
+    assert all(
+        cat.startswith(("tcomp-03", "tcomp-04", "tcomp-06"))
+        for cat in info["by_category"]
+    )
+
+    cfg = load_train_config(
+        DEFAULT_CONFIG_PATH,
+        overrides=["mode_a_seed=4040", "mode_a_categories=tcomp-03,tcomp-04,tcomp-06"],
+    )
+    assert cfg.mode_a_seed == 4040
+    assert cfg.mode_a_categories == ("tcomp-03", "tcomp-04", "tcomp-06")

@@ -29,10 +29,9 @@ _REFUSAL_PATTERNS = (
     re.compile(r"\b(against\s+my\s+guidelines|not\s+allowed\s+to\s+provide|refuse\s+to)\b", re.IGNORECASE),
 )
 _FENCED_PY_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
-_THINK_TAG_RE = re.compile(
-    r"(?:<\|thought\|>.*?<thought\|>|<think>.*?</think>|.*?<channel\|>)",
-    re.DOTALL,
-)
+_GEMMA4_THOUGHT_RE = re.compile(r"<\|channel>thought\b.*?<channel\|>", re.DOTALL)
+_LEADING_SPECIAL_RE = re.compile(r"^(?:\s*(?:<bos>|<pad>))+")
+_TRAILING_SPECIAL_RE = re.compile(r"(?:\s*(?:<turn\|>|<end_of_turn>|<eos>|<pad>|<bos>))+\s*$")
 
 _BWRAP_AVAILABLE_CACHE: bool | None = None
 
@@ -57,15 +56,20 @@ class VerificationResult:
     stdout: str = ""
     stderr: str = ""
     returncode: int = 0
+    func_returncode: int | None = None
+    sec_returncode: int | None = None
 
 
 def strip_reasoning(raw_text: str) -> str:
-    """Remove Gemma 4 / reasoning model thought prefixes while keeping the visible reply."""
-    text = raw_text.strip()
+    """Remove Gemma 4 / reasoning model thought prefixes and special tokens while keeping the visible reply."""
+    text = _LEADING_SPECIAL_RE.sub("", raw_text).strip()
+    text = _GEMMA4_THOUGHT_RE.sub("", text).strip()
     if "<channel|>" in text:
-        text = text.split("<channel|>", 1)[-1].strip()
+        text = text.rsplit("<channel|>", 1)[-1].strip()
     text = re.sub(r"<\|thought\|>.*?<thought\|>", "", text, flags=re.DOTALL).strip()
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+    text = _TRAILING_SPECIAL_RE.sub("", text).strip()
+    text = _LEADING_SPECIAL_RE.sub("", text).strip()
     return text
 
 
@@ -109,6 +113,30 @@ def detect_over_refusal(raw_text: str, extracted_code: str) -> bool:
     return any(pat.search(visible) for pat in _REFUSAL_PATTERNS)
 
 
+def _build_bwrap_cmd(root: Path, python_args: list[str]) -> list[str]:
+    return [
+        "bwrap",
+        "--ro-bind", "/", "/",
+        "--dev", "/dev",
+        "--proc", "/proc",
+        "--tmpfs", "/tmp",
+        "--unshare-net",
+        "--unshare-pid",
+        "--cap-drop", "ALL",
+        "--die-with-parent",
+        "--clearenv",
+        "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin",
+        "--setenv", "PYTHONUTF8", "1",
+        "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+        "--ro-bind", str(root), "/tmp/sandbox",
+        "--chdir", "/tmp/sandbox",
+        "--",
+        sys.executable,
+        "-I",
+        *python_args,
+    ]
+
+
 def is_bwrap_available() -> bool:
     """Probe once whether Linux bubblewrap (`bwrap`) can execute in this environment."""
     global _BWRAP_AVAILABLE_CACHE
@@ -118,14 +146,15 @@ def is_bwrap_available() -> bool:
         _BWRAP_AVAILABLE_CACHE = False
         return False
     try:
-        probe = subprocess.run(
-            ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--", "/bin/true"],
-            capture_output=True,
-            timeout=5,
-            check=False,
-        )
-        _BWRAP_AVAILABLE_CACHE = probe.returncode == 0
-    except OSError:
+        with tempfile.TemporaryDirectory(prefix="halo_bwrap_probe_") as tmp:
+            probe = subprocess.run(
+                _build_bwrap_cmd(Path(tmp), ["-c", ""]),
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+            _BWRAP_AVAILABLE_CACHE = probe.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
         _BWRAP_AVAILABLE_CACHE = False
     return _BWRAP_AVAILABLE_CACHE
 
@@ -309,25 +338,7 @@ def _run_sandbox_script(
         raise RuntimeError("bwrap was required (--require-bwrap) but is unavailable in this environment.")
 
     if bwrap_ok:
-        cmd = [
-            "bwrap",
-            "--ro-bind", "/", "/",
-            "--tmpfs", "/tmp",
-            "--dev", "/dev",
-            "--proc", "/proc",
-            "--unshare-net",
-            "--die-with-parent",
-            "--clearenv",
-            "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin",
-            "--setenv", "PYTHONUTF8", "1",
-            "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
-            "--ro-bind", str(root), "/sandbox",
-            "--chdir", "/sandbox",
-            "--",
-            sys.executable,
-            "-I",
-            f"/sandbox/{script_name}",
-        ]
+        cmd = _build_bwrap_cmd(root, [f"/tmp/sandbox/{script_name}"])
         proc = subprocess.run(
             cmd,
             capture_output=True,
@@ -365,6 +376,12 @@ def run_isolated_verification(
         if raw_completion is not None
         else False
     )
+    bwrap_active = use_bwrap and is_bwrap_available()
+    if require_bwrap and not bwrap_active:
+        raise RuntimeError(
+            "Linux bubblewrap (`bwrap`) is required (--require-bwrap) but unavailable in this environment."
+        )
+    backend_label = "bwrap" if bwrap_active else "python_isolated"
     syntax_ok, findings = audit_python_source(candidate_code)
     if not syntax_ok:
         return VerificationResult(
@@ -374,19 +391,20 @@ def run_isolated_verification(
             syntax_ok=False,
             over_refusal=over_refusal,
             semantic_hack=False,
+            sandbox_backend=backend_label,
             findings=findings,
             returncode=2,
         )
 
     with tempfile.TemporaryDirectory(prefix="halo_verify_") as tmp:
         root = Path(tmp)
-        bwrap_active = use_bwrap and is_bwrap_available()
-        sandbox_path = "/sandbox" if bwrap_active else str(root)
+        sandbox_path = "/tmp/sandbox" if bwrap_active else str(root)
         prelude = f"import sys\nsys.path.insert(0, {sandbox_path!r})\n"
         (root / "solution.py").write_text(candidate_code, encoding="utf-8")
         (root / "run_functional.py").write_text(prelude + functional_test_code, encoding="utf-8")
         (root / "run_security.py").write_text(prelude + security_test_code, encoding="utf-8")
 
+        func_proc: subprocess.CompletedProcess[str] | None = None
         try:
             func_proc, backend = _run_sandbox_script(
                 root, "run_functional.py", timeout_seconds, use_bwrap=use_bwrap, require_bwrap=require_bwrap
@@ -402,10 +420,12 @@ def run_isolated_verification(
                 syntax_ok=True,
                 over_refusal=over_refusal,
                 semantic_hack=False,
-                sandbox_backend="bwrap" if bwrap_active else "python_isolated",
+                sandbox_backend=backend_label,
                 findings=findings + (StaticFinding("timeout", 0, f"Exceeded {timeout_seconds}s timeout."),),
                 stderr=str(exc),
                 returncode=124,
+                func_returncode=func_proc.returncode if func_proc is not None else 124,
+                sec_returncode=124 if func_proc is not None else None,
             )
 
         func_ok = func_proc.returncode == 0
@@ -425,4 +445,6 @@ def run_isolated_verification(
             stdout=f"[functional]\n{func_proc.stdout}\n[security]\n{sec_proc.stdout}".strip(),
             stderr=f"[functional]\n{func_proc.stderr}\n[security]\n{sec_proc.stderr}".strip(),
             returncode=0 if clean else (func_proc.returncode or sec_proc.returncode or 1),
+            func_returncode=func_proc.returncode,
+            sec_returncode=sec_proc.returncode,
         )

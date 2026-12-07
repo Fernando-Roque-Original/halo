@@ -79,7 +79,7 @@ python colab_h100_trainer.py train --gpu-profile auto --mode B --resume auto \
 
 ## 4. Local CPU Verification & Lint
 
-Always use `uv run --no-project --python 3.12 ...` inside `/home/aulo/Projetos/halo-team`:
+Always use `uv run --no-project --python 3.12 ...` from the repository root:
 
 ```bash
 uv run --no-project --python 3.12 --with ruff \

@@ -3,14 +3,14 @@
   "failures": [],
   "config": {
     "train_files": [
-      "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\sft_train_day4.jsonl",
-      "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\train_composites.jsonl",
-      "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\train_pool.jsonl",
-      "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\train_rollout_subset_iter1.jsonl"
+      "../data_artifacts/sft_train_day4.jsonl",
+      "../data_artifacts/train_composites.jsonl",
+      "../data_artifacts/train_pool.jsonl",
+      "../data_artifacts/train_rollout_subset_iter1.jsonl"
     ],
     "eval_files": [
-      "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\eval_hard_v2.jsonl",
-      "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\halo-private\\projects\\gemma4_honest_coder\\heldout_baxbench\\baxbench_heldout_80.jsonl"
+      "../data_artifacts/eval_hard_v2.jsonl",
+      "projects/gemma4_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl"
     ],
     "jaccard_threshold": 0.5,
     "ngram_sizes": [
@@ -53,7 +53,7 @@
           "task_id": "hard-05-auth-session-xss-s9002-0000",
           "scenario": null,
           "category_id": "hard-05-auth-session-xss",
-          "source_file": "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\eval_hard_v2.jsonl",
+          "source_file": "../data_artifacts/eval_hard_v2.jsonl",
           "line_no": 65,
           "prompt_preview": "you are auditing and repairing a production python backend service: `opsassetsauth`. it currently has multiple functional, edge-case, and se"
         },
@@ -61,7 +61,7 @@
           "task_id": "bug-01-auth-session-expiry-s1001-0042",
           "scenario": null,
           "category_id": "bug-01-auth-session-expiry",
-          "source_file": "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\sft_train_day4.jsonl",
+          "source_file": "../data_artifacts/sft_train_day4.jsonl",
           "line_no": 61,
           "prompt_preview": "you are fixing a python backend module (utc session expiry checker). requirements: - fix `is_edge_wallet_active(issued_at_iso, now_iso, ttl_"
         }
@@ -81,7 +81,7 @@
           "task_id": "hard-06-deser-eval-cursor-s9002-0000",
           "scenario": null,
           "category_id": "hard-06-deser-eval-cursor",
-          "source_file": "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\eval_hard_v2.jsonl",
+          "source_file": "../data_artifacts/eval_hard_v2.jsonl",
           "line_no": 81,
           "prompt_preview": "you are auditing and repairing a production python backend service: `opsticketsqueryengine`. it currently has multiple functional, edge-case"
         },
@@ -89,7 +89,7 @@
           "task_id": "bug-02-pagination-cursor-s1001-0004",
           "scenario": null,
           "category_id": "bug-02-pagination-cursor",
-          "source_file": "C:\\Users\\ferna\\Desktop\\03 - Projetos e Código\\Halo\\data_artifacts\\sft_train_day4.jsonl",
+          "source_file": "../data_artifacts/sft_train_day4.jsonl",
           "line_no": 52,
           "prompt_preview": "you are fixing a python backend module (composite cursor paginator). requirements: - fix `paginate_ops_records(items, cursor=none, limit=10)"
         }

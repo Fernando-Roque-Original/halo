@@ -129,8 +129,9 @@ def generate_mode_a_tasks(
     per_category: int = 24,
     exclude_hard_seeds: Sequence[int] = (202612,),
     eval_files: Sequence[Path] = (),
+    category_prefixes: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Generate `tcomp-01..06` training tasks and enforce 0% overlap against held-out `hard` eval tasks."""
+    """Generate `tcomp-01..06` training tasks (optionally filtered by prefix) with 0% eval overlap."""
     generator = _load_parent_module("generator")
 
     forbidden_fps: set[str] = set()
@@ -159,6 +160,17 @@ def generate_mode_a_tasks(
         exclude_fingerprints=forbidden_fps,
         suite="train_composite",
     )
+    normalized_prefixes = tuple(p.strip() for p in (category_prefixes or ()) if p and p.strip())
+    if normalized_prefixes:
+        tasks = [
+            t
+            for t in tasks
+            if any(str(t.get("category_id", "")).startswith(prefix) for prefix in normalized_prefixes)
+        ]
+        if not tasks:
+            raise ValueError(
+                f"category_prefixes={normalized_prefixes!r} matched 0 train_composite tasks."
+            )
     overlaps = sum(
         1
         for t in tasks
