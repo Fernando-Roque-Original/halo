@@ -1,0 +1,65 @@
+# Offline GRPO LoRA Candidate Arm B6 — v8 Hybrid (`grad_accum=32` from v7 + `lr=2e-6, kl_beta=0.10` from v6)
+# Combines the 176 live White-Circle-scored groups from v6 with targeted tcomp-03/04/06 rollouts
+# (seed=4040/5050, Baseten microVM verified + live White Circle scored, 0% overlap with all 4 held-out suites).
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+pad_token: <pad>
+
+expert_parallel_size: 1
+
+dataset:
+  - /mnt/halo/datasets/gemma4_offline_grpo_sandbox_wc_v8.jsonl
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+loss_type: dapo
+advantage_method: minmax
+best_completion_emphasis: 1.5
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+kl_beta: 0.10
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 32
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 2.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 4
+
+max_prompt_length: 2560
+max_completion_length: 2048
+
+output_dir: /mnt/halo/checkpoints/offline-grpo-sandbox-wc-v8
+save_strategy: steps
+save_steps: 8
+eval_strategy: steps
+eval_steps: 8
+save_total_limit: 5
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+seed: 42

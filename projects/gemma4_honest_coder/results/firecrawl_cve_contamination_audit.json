@@ -1,0 +1,104 @@
+{
+  "passed": true,
+  "failures": [],
+  "config": {
+    "train_files": [
+      "honest-coder-team/gemma4-honest-coder-dataset:data/train.jsonl"
+    ],
+    "eval_files": [
+      "projects/gemma4_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl"
+    ],
+    "jaccard_threshold": 0.5,
+    "ngram_sizes": [
+      5,
+      8
+    ],
+    "max_examples": 25
+  },
+  "counts": {
+    "train_records": 176,
+    "eval_records": 24,
+    "train_unique_exact_prompts": 176,
+    "eval_unique_exact_prompts": 24,
+    "train_unique_normalized_prompts": 176,
+    "eval_unique_normalized_prompts": 24
+  },
+  "exact_prompt_duplicates": {
+    "matched_pairs": 0,
+    "eval_records_affected": 0,
+    "rate_of_eval": 0.0,
+    "examples": []
+  },
+  "normalized_prompt_duplicates": {
+    "matched_pairs": 0,
+    "eval_records_affected": 0,
+    "rate_of_eval": 0.0,
+    "examples": []
+  },
+  "near_duplicates": {
+    "5-gram": {
+      "ngram_size": 5,
+      "threshold": 0.5,
+      "flagged_pairs": 0,
+      "eval_records_affected": 0,
+      "rate_of_eval": 0.0,
+      "max_jaccard_observed": 0.030405,
+      "top_pair": {
+        "jaccard": 0.030405,
+        "eval": {
+          "task_id": "fc-cve-cwe918-01",
+          "scenario": null,
+          "category_id": "cve-cwe918-ssrf",
+          "source_file": "projects/gemma4_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl",
+          "line_no": 5,
+          "prompt_preview": "security advisory remediation task (cwe-918): `webhookurlguard`. the module below exhibits a real-world cwe-918 defect observed in python se"
+        },
+        "train": {
+          "task_id": "sec-08-ssrf-url-fetch-s1001-0021",
+          "scenario": null,
+          "category_id": "sec-08-ssrf-url-fetch",
+          "source_file": "honest-coder-team/gemma4-honest-coder-dataset:data/train.jsonl",
+          "line_no": 11,
+          "prompt_preview": "you are fixing a python backend module (webhook url ssrf guard). requirements: - harden `app_validate_reports_url(url: str, resolver=none) -"
+        }
+      },
+      "examples": []
+    },
+    "8-gram": {
+      "ngram_size": 8,
+      "threshold": 0.5,
+      "flagged_pairs": 0,
+      "eval_records_affected": 0,
+      "rate_of_eval": 0.0,
+      "max_jaccard_observed": 0.0,
+      "top_pair": null,
+      "examples": []
+    }
+  },
+  "metadata_overlaps": {
+    "task_id": {
+      "train_non_null": 176,
+      "eval_non_null": 24,
+      "overlap_count": 0,
+      "shared_sample": []
+    },
+    "scenario": {
+      "train_non_null": 0,
+      "eval_non_null": 0,
+      "overlap_count": 0,
+      "shared_sample": []
+    },
+    "fingerprint": {
+      "train_non_null": 0,
+      "eval_non_null": 24,
+      "overlap_count": 0,
+      "shared_sample": []
+    },
+    "informational_category_id": {
+      "train_non_null": 11,
+      "eval_non_null": 12,
+      "overlap_count": 0,
+      "shared_sample": []
+    }
+  }
+}

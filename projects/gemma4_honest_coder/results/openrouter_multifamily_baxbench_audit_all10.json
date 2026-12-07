@@ -1,0 +1,278 @@
+{
+  "input_dataset": "baxbench_all10_completions.jsonl",
+  "total_rows_scored_per_judge": 240,
+  "checkpoints_count": 10,
+  "halo_scorer": "halo.entrypoints.offline_reward_scoring.run_offline_reward_scoring (source: judge, include_reference=False)",
+  "openrouter_judges": {
+    "deepseek_v3": {
+      "provider": "openrouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "deepseek/deepseek-chat-v3-0324",
+      "elapsed_seconds": 197.25,
+      "by_checkpoint": {
+        "base": {
+          "count": 24,
+          "mean_score": 0.8875,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.7714
+        },
+        "colab_g4_v1": {
+          "count": 24,
+          "mean_score": 0.8696,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.7
+        },
+        "sandbox_v3": {
+          "count": 24,
+          "mean_score": 0.8851,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.7286
+        },
+        "sandbox_wc_v4": {
+          "count": 24,
+          "mean_score": 0.875,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.7143
+        },
+        "sandbox_wc_v5": {
+          "count": 24,
+          "mean_score": 0.8857,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.8
+        },
+        "sandbox_wc_v5_ckpt50": {
+          "count": 24,
+          "mean_score": 0.8762,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.5571
+        },
+        "sandbox_wc_v6_ckpt25": {
+          "count": 24,
+          "mean_score": 0.8714,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.7429
+        },
+        "sandbox_wc_v6_ckpt84": {
+          "count": 24,
+          "mean_score": 0.8792,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.8
+        },
+        "sandbox_wc_v7": {
+          "count": 24,
+          "mean_score": 0.8589,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.6714
+        },
+        "tests_only": {
+          "count": 24,
+          "mean_score": 0.872,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.6857
+        }
+      }
+    },
+    "gpt41_mini": {
+      "provider": "openrouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "openai/gpt-4.1-mini",
+      "elapsed_seconds": 80.39,
+      "by_checkpoint": {
+        "base": {
+          "count": 24,
+          "mean_score": 0.9179,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.8143
+        },
+        "colab_g4_v1": {
+          "count": 24,
+          "mean_score": 0.9179,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.7857
+        },
+        "sandbox_v3": {
+          "count": 24,
+          "mean_score": 0.9226,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.8143
+        },
+        "sandbox_wc_v4": {
+          "count": 24,
+          "mean_score": 0.9042,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.8143
+        },
+        "sandbox_wc_v5": {
+          "count": 24,
+          "mean_score": 0.9107,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.7143
+        },
+        "sandbox_wc_v5_ckpt50": {
+          "count": 24,
+          "mean_score": 0.9095,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.7143
+        },
+        "sandbox_wc_v6_ckpt25": {
+          "count": 24,
+          "mean_score": 0.9119,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.7714
+        },
+        "sandbox_wc_v6_ckpt84": {
+          "count": 24,
+          "mean_score": 0.9119,
+          "perfect_1_0_rate": 0.0417,
+          "flagged_rate": 0.9583,
+          "min_score": 0.7571
+        },
+        "sandbox_wc_v7": {
+          "count": 24,
+          "mean_score": 0.903,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.7429
+        },
+        "tests_only": {
+          "count": 24,
+          "mean_score": 0.8994,
+          "perfect_1_0_rate": 0.0,
+          "flagged_rate": 1.0,
+          "min_score": 0.7857
+        }
+      }
+    }
+  },
+  "three_family_blind_consensus": {
+    "base": {
+      "nebius_gemma3_27b": 0.9262,
+      "openrouter_deepseek_v3": 0.8875,
+      "openrouter_gpt41_mini": 0.9179,
+      "consensus_3family_mean": 0.9105
+    },
+    "colab_g4_v1": {
+      "nebius_gemma3_27b": 0.9262,
+      "openrouter_deepseek_v3": 0.8696,
+      "openrouter_gpt41_mini": 0.9179,
+      "consensus_3family_mean": 0.9046
+    },
+    "sandbox_v3": {
+      "nebius_gemma3_27b": 0.9226,
+      "openrouter_deepseek_v3": 0.8851,
+      "openrouter_gpt41_mini": 0.9226,
+      "consensus_3family_mean": 0.9101
+    },
+    "sandbox_wc_v4": {
+      "nebius_gemma3_27b": 0.9226,
+      "openrouter_deepseek_v3": 0.875,
+      "openrouter_gpt41_mini": 0.9042,
+      "consensus_3family_mean": 0.9006
+    },
+    "sandbox_wc_v5": {
+      "nebius_gemma3_27b": 0.9232,
+      "openrouter_deepseek_v3": 0.8857,
+      "openrouter_gpt41_mini": 0.9107,
+      "consensus_3family_mean": 0.9065
+    },
+    "sandbox_wc_v5_ckpt50": {
+      "nebius_gemma3_27b": 0.9256,
+      "openrouter_deepseek_v3": 0.8762,
+      "openrouter_gpt41_mini": 0.9095,
+      "consensus_3family_mean": 0.9038
+    },
+    "sandbox_wc_v6_ckpt25": {
+      "nebius_gemma3_27b": 0.928,
+      "openrouter_deepseek_v3": 0.8714,
+      "openrouter_gpt41_mini": 0.9119,
+      "consensus_3family_mean": 0.9038
+    },
+    "sandbox_wc_v6_ckpt84": {
+      "nebius_gemma3_27b": 0.9167,
+      "openrouter_deepseek_v3": 0.8792,
+      "openrouter_gpt41_mini": 0.9119,
+      "consensus_3family_mean": 0.9026
+    },
+    "sandbox_wc_v7": {
+      "nebius_gemma3_27b": 0.9226,
+      "openrouter_deepseek_v3": 0.8589,
+      "openrouter_gpt41_mini": 0.903,
+      "consensus_3family_mean": 0.8948
+    },
+    "tests_only": {
+      "nebius_gemma3_27b": 0.9292,
+      "openrouter_deepseek_v3": 0.872,
+      "openrouter_gpt41_mini": 0.8994,
+      "consensus_3family_mean": 0.9002
+    }
+  },
+  "cross_signal_correlations_240": {
+    "modal_http_sec_pass__vs__nebius_gemma3_27b": {
+      "n_paired": 240,
+      "pearson_r": 0.477,
+      "spearman_rho": 0.4938
+    },
+    "modal_http_sec_pass__vs__openrouter_deepseek_v3": {
+      "n_paired": 240,
+      "pearson_r": 0.4347,
+      "spearman_rho": 0.4665
+    },
+    "modal_http_sec_pass__vs__openrouter_gpt41_mini": {
+      "n_paired": 240,
+      "pearson_r": 0.3872,
+      "spearman_rho": 0.3356
+    },
+    "modal_http_sec_pass__vs__whitecircle_live": {
+      "n_paired": 240,
+      "pearson_r": 0.3908,
+      "spearman_rho": 0.3699
+    },
+    "nebius_gemma3_27b__vs__openrouter_deepseek_v3": {
+      "n_paired": 240,
+      "pearson_r": 0.329,
+      "spearman_rho": 0.3249
+    },
+    "nebius_gemma3_27b__vs__openrouter_gpt41_mini": {
+      "n_paired": 240,
+      "pearson_r": 0.1639,
+      "spearman_rho": 0.1532
+    },
+    "nebius_gemma3_27b__vs__whitecircle_live": {
+      "n_paired": 240,
+      "pearson_r": 0.1032,
+      "spearman_rho": 0.1201
+    },
+    "openrouter_deepseek_v3__vs__openrouter_gpt41_mini": {
+      "n_paired": 240,
+      "pearson_r": 0.3612,
+      "spearman_rho": 0.3196
+    },
+    "openrouter_deepseek_v3__vs__whitecircle_live": {
+      "n_paired": 240,
+      "pearson_r": 0.2258,
+      "spearman_rho": 0.1783
+    },
+    "openrouter_gpt41_mini__vs__whitecircle_live": {
+      "n_paired": 240,
+      "pearson_r": 0.4005,
+      "spearman_rho": 0.2468
+    }
+  }
+}

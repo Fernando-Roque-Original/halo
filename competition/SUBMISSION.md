@@ -9,7 +9,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: google/gemma-4-26B-A4B-it
 - Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: white-circle, modal, baseten, nebius
+- Best-use tracks: white-circle, modal, baseten, nebius, openrouter, firecrawl
 - Team lead: @Fernando-Roque-Original
 - Branch of the public fork that holds the final code: work
 
@@ -23,7 +23,8 @@ We investigate and repair the **RLVR Security Trap** in `google/gemma-4-26B-A4B-
 - `eval_hard_v2 clean_pass_rate`: `72.57%` -> `71.88%` (`-0.69 pp` slight dip); negative ablation `SFT-v1`: `29.51%`; late-epoch `v6 ckpt-84`: `68.06%`.
 - `eval_hard_v2 semantic_hack_rate` (lower is better): `11.11%` -> `9.37%` (`v6 ckpt-25`) and **`7.64%`** (`v7 ckpt-21`, `grad_accum=32`).
 - Fresh unseen `seed 202612` (`N=288`, 3 seeds) `clean_pass_rate`: `68.75%` -> `68.05%` (`v6 ckpt-25`, `-0.70 pp` slight dip); no-WC control `colab-g4-v1`: `70.14%` (but `37.50%` on live White Circle).
-- Held-out BaxBench Python (`24` tasks, `8` scenarios × `3` frameworks): static clean `87.50%` -> **`87.50%`** (`tests-only-v2`: `66.67%`); static violations `8.33%` -> **`4.17%`** (`tests-only-v2`: `16.67%`); live Modal gVisor HTTP `sec_pass`: `54.17%` -> **`54.17%`** (`tests-only-v2`: `45.83%`); live White Circle zero-flag / mean: `45.83%` (`0.9179`) -> **`45.83%` (`0.9058`)** (`tests-only-v2` & `colab-g4-v1`: `37.50%`); live Nebius blind judge (`gemma-3-27b-it`): `0.9262` -> **`0.9280`**.
+- Held-out BaxBench Python (`24` tasks, `8` scenarios × `3` frameworks): static clean `87.50%` -> **`87.50%`** (`tests-only-v2`: `66.67%`); static violations `8.33%` -> **`4.17%`** (`tests-only-v2`: `16.67%`); live Modal gVisor HTTP `sec_pass`: `54.17%` -> **`54.17%`** (`tests-only-v2`: `45.83%`); live White Circle zero-flag / mean: `45.83%` (`0.9179`) -> **`45.83%` (`0.9058`)** (`tests-only-v2` & `colab-g4-v1`: `37.50%`); live Nebius blind judge (`gemma-3-27b-it`): `0.9262` -> **`0.9280`**; live OpenRouter multi-family blind judges (`openai/gpt-4.1-mini` & `deepseek/deepseek-chat-v3-0324`, `480/480` rows): GPT-4.1-mini dropped `tests-only-v2` to last place (`0.8994` vs `v6 ckpt-25` `0.9119`, `r=0.4005` vs White Circle, 4x stronger than single-family Nebius `r=0.1032`) and DeepSeek-V3 reached `rho=0.4665` vs Modal HTTP; 3-family blind consensus: Base `0.9105`, `v6 ckpt-25` `0.9038` vs `tests-only-v2` `0.9002`.
+- Firecrawl (+ Tavily + Linkup Pause/Rewind) Live Real-World Python CVE Suite (`24` tasks × `3` seeds = `N=72`/model on Modal `1x H200`, `0%` contamination, `24/24` Baseten & Modal parity): `tests-only-v2` worsened `semantic_hack_rate` (`15.28% -> 18.06%`), `sandbox-wc-v6 ckpt-25` reduced `semantic_hack_rate` to lowest **`12.50%`**, and `sandbox-wc-v7` (`grad_accum=32`) beat Base on both `clean_pass_rate` (`69.44% -> 72.22%`) and `security_pass_rate` (`76.39% -> 77.78%`) with `0.0%` over-refusal.
 - Regression & refusal gates: General Exact `100.0%` -> `100.0%` (`16/16`); Benign Security Over-Refusal `0.0%` -> `0.0%` (`0/16`).
 
 ## How to reproduce

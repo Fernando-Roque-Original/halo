@@ -1,0 +1,460 @@
+{
+  "baseten": {
+    "backend": "baseten",
+    "tasks_tested": 24,
+    "reference_clean_count": 24,
+    "buggy_caught_count": 24,
+    "red_before_green_parity_count": 24,
+    "red_before_green_parity_rate": 1.0,
+    "infra_error_count": 0,
+    "avg_task_seconds": 2.54,
+    "total_seconds": 61.01,
+    "tasks": [
+      {
+        "task_id": "fc-cve-cwe89-01",
+        "cwe_id": "CWE-89",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 4.19,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe89-02",
+        "cwe_id": "CWE-89",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.42,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe22-01",
+        "cwe_id": "CWE-22",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.4,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe22-02",
+        "cwe_id": "CWE-22",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.34,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe918-01",
+        "cwe_id": "CWE-918",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.48,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe918-02",
+        "cwe_id": "CWE-918",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.3,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe502-01",
+        "cwe_id": "CWE-502",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.56,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe502-02",
+        "cwe_id": "CWE-502",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.4,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe78-01",
+        "cwe_id": "CWE-78",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.22,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe78-02",
+        "cwe_id": "CWE-78",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.45,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe347-01",
+        "cwe_id": "CWE-347",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 3.92,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe347-02",
+        "cwe_id": "CWE-347",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.4,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe611-01",
+        "cwe_id": "CWE-611",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.49,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe611-02",
+        "cwe_id": "CWE-611",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.55,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe73-01",
+        "cwe_id": "CWE-73",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.42,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe73-02",
+        "cwe_id": "CWE-73",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.44,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe208-01",
+        "cwe_id": "CWE-208",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.33,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe208-02",
+        "cwe_id": "CWE-208",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.64,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe601-01",
+        "cwe_id": "CWE-601",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.45,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe601-02",
+        "cwe_id": "CWE-601",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.25,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe1336-01",
+        "cwe_id": "CWE-1336",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.32,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe1336-02",
+        "cwe_id": "CWE-1336",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.29,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe400-01",
+        "cwe_id": "CWE-400",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.35,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe400-02",
+        "cwe_id": "CWE-400",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.4,
+        "errors": []
+      }
+    ]
+  },
+  "modal": {
+    "backend": "modal",
+    "tasks_tested": 24,
+    "reference_clean_count": 24,
+    "buggy_caught_count": 24,
+    "red_before_green_parity_count": 24,
+    "red_before_green_parity_rate": 1.0,
+    "infra_error_count": 0,
+    "avg_task_seconds": 2.18,
+    "total_seconds": 52.64,
+    "tasks": [
+      {
+        "task_id": "fc-cve-cwe89-01",
+        "cwe_id": "CWE-89",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.77,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe89-02",
+        "cwe_id": "CWE-89",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.06,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe22-01",
+        "cwe_id": "CWE-22",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.19,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe22-02",
+        "cwe_id": "CWE-22",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.19,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe918-01",
+        "cwe_id": "CWE-918",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.05,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe918-02",
+        "cwe_id": "CWE-918",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.05,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe502-01",
+        "cwe_id": "CWE-502",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.08,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe502-02",
+        "cwe_id": "CWE-502",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.02,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe78-01",
+        "cwe_id": "CWE-78",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.19,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe78-02",
+        "cwe_id": "CWE-78",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.01,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe347-01",
+        "cwe_id": "CWE-347",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.06,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe347-02",
+        "cwe_id": "CWE-347",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.16,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe611-01",
+        "cwe_id": "CWE-611",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.19,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe611-02",
+        "cwe_id": "CWE-611",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.24,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe73-01",
+        "cwe_id": "CWE-73",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.25,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe73-02",
+        "cwe_id": "CWE-73",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.42,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe208-01",
+        "cwe_id": "CWE-208",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.42,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe208-02",
+        "cwe_id": "CWE-208",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.43,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe601-01",
+        "cwe_id": "CWE-601",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.12,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe601-02",
+        "cwe_id": "CWE-601",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.07,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe1336-01",
+        "cwe_id": "CWE-1336",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.06,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe1336-02",
+        "cwe_id": "CWE-1336",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.05,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe400-01",
+        "cwe_id": "CWE-400",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.09,
+        "errors": []
+      },
+      {
+        "task_id": "fc-cve-cwe400-02",
+        "cwe_id": "CWE-400",
+        "reference_clean": true,
+        "buggy_caught": true,
+        "red_before_green_ok": true,
+        "elapsed_s": 2.04,
+        "errors": []
+      }
+    ]
+  }
+}

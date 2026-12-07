@@ -1,0 +1,540 @@
+{
+  "generated_at_utc": "2026-12-07T17:24:42Z",
+  "total_seconds": 42.49,
+  "cwe_classes_count": 12,
+  "firecrawl_scraped_ok": 12,
+  "halo_tavily_ok": 12,
+  "linkup_pause_ok": 12,
+  "linkup_rewind_ok": 12,
+  "total_firecrawl_markdown_chars": 505827,
+  "advisories": [
+    {
+      "cwe_id": "CWE-89",
+      "slug": "sqli-dynamic-clause",
+      "query": "Python sqlite3 SQL injection dynamic ORDER BY column identifier validation CWE-89",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/89.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-89: Improper Neutralization of Special Elements used in an SQL Command (5.0)\n    ",
+        "markdown_chars": 67308,
+        "markdown_sha256": "1a63b3272534a1c36d410a30df2e41b17252d03ef008227a29c4cc63d8069a04",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3416
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "9be1d9f1-8847-46df-a6c9-6dd6ec44a5bb",
+          "d732c439-03fc-4261-af3d-a50f3b82da60",
+          "ab677258-98e0-4dea-8cee-3801b4ad10e1"
+        ],
+        "sample_urls": [
+          "https://turingpoint.de/en/vulnerability-database/CWE-89/",
+          "https://www.precogs.ai/blog/sql-injection-in-python-example-exploitation-detection-and-prevention",
+          "https://dev.to/precogs_ai/sql-injection-in-python-example-exploitation-detection-and-prevention-12n0"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.sqlservercentral.com/articles/dynamic-t-sql-script-parameterization-using-python",
+          "https://www.globalsecuritymag.com/vigilance-fr-python-sql-sql-injection-dated-22-10-2024.html",
+          "https://www.globalsecuritymag.fr/vigilance-fr-python-sql-sql-injection-dated-22-10-2024.html"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-22",
+      "slug": "path-traversal-commonpath",
+      "query": "Python path traversal os.path.startswith prefix bypass os.path.commonpath CWE-22",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/22.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-22: Improper Limitation of a Pathname to a Restricted Directory (5.0)\n    ",
+        "markdown_chars": 72175,
+        "markdown_sha256": "f3e7b6fc61d8383918fd790902bd244718a168a8fffff2912aa0bc01bc0cbb97",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3310
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "d25b1d29-da9f-449a-9b82-695627cbd51a",
+          "c423a8f1-b6e5-4479-a589-12fc80259031",
+          "ea99e26a-9ea5-4be1-ab80-06c7f5806509"
+        ],
+        "sample_urls": [
+          "https://safeguard.sh/resources/blog/path-traversal-prevention-in-python-with-ospathrealpath",
+          "https://safeguard.sh/resources/blog/cwe-26-path-traversal-dir-dotdot-filename",
+          "https://safeguard.sh/resources/blog/cwe-57-fakedir-realdir-path-equivalence"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.finanzen.at/nachrichten/aktien/secure-coding--unbefugten-zugriff-durch-path-traversal-cwe-22-verhindern-13951926",
+          "https://www.scmagazine.com/brief/path-traversal-vulnerability-elimination-in-software-sought-by-feds",
+          "http://www.effecthacking.com/2017/06/panoptic-tool.html?utm_source=feedburner&utm_medium=feed&utm_campaign=Feed%3A+EffectHacking+%28Effect+Hacking%29"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-918",
+      "slug": "ssrf-private-ip-redirect",
+      "query": "Python SSRF IPv6 mapped loopback private IP validation CWE-918",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/918.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-918: Server-Side Request Forgery (5.0)\n    ",
+        "markdown_chars": 31116,
+        "markdown_sha256": "2601af92530cfc49fe065704c5f71aacd3cbde37cf9c055ac68647cebe402fb2",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3424
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "ce72eafd-fe23-4781-8651-17cd7e5cccea",
+          "57ef4ae7-a425-448b-8a8d-84270bce2019",
+          "343688c8-a4fb-4a56-baa9-2e9873b96d55"
+        ],
+        "sample_urls": [
+          "https://moselwal.de/blog/cve-2026-48736-symfony-noprivatenetworkhttpclient-ipv6-transition-ssrf",
+          "https://securelayer7.net/lab/cve-2026-49857-auth-fetch-mcp-ssrf-ipv4-mapped-ipv6-bypass",
+          "https://www.netzilo.com/threats/atr-ssrf-via-non-canonical-ipv6-encoding-of-loopback-internal-ad.html"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://blog.cloudflare.com/cloudflare-handling-bug-interpreting-ipv4-mapped-ipv6-addresses/",
+          "https://www.globalsecuritymag.com/vigilance-fr-python-core-ingress-filtrering-bypass-via-ipv6-mapped-ipv4.html",
+          "https://www.globalsecuritymag.fr/vigilance-fr-python-core-ingress-filtrering-bypass-via-ipv6-mapped-ipv4.html"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-502",
+      "slug": "unsafe-deserialization-yaml-pickle",
+      "query": "Python PyYAML unsafe load pickle deserialization vulnerability CWE-502",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/502.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-502: Deserialization of Untrusted Data (5.0)\n    ",
+        "markdown_chars": 40489,
+        "markdown_sha256": "41887956d4bf94c72feb3740be67a2b8f0dbcc677c0baa35d38132e8961d14ce",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3281
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "95780de3-c2b7-41d3-8a73-2baa5f869acc",
+          "2bef119c-36d5-47dc-bf8b-d950e72b7076",
+          "881c2a16-70b0-4ba7-8588-da5714971d9d"
+        ],
+        "sample_urls": [
+          "https://codepathfinder.dev/registry/python/lang/PYTHON-LANG-SEC-041",
+          "https://codiga.io/blog/python-unsafe-deserialization/",
+          "https://app.codiga.io/blog/python-unsafe-deserialization/"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.globalsecuritymag.com/Vigil-nce-PyYAML-code-execution,20210104,106709.html",
+          "https://www.globalsecuritymag.fr/Vigil-nce-PyYAML-execution-de-code,20210104,106708.html",
+          "https://www.heise.de/news/Kritische-Luecke-im-Python-Framework-PyYAML-bedroht-IBM-Spectrum-Protect-4983755.html?wt_mc=rss.red.security.security.atom.beitrag.beitrag"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-78",
+      "slug": "subprocess-shell-arg-injection",
+      "query": "Python subprocess command injection shell=True argument dash injection CWE-78",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/78.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-78: Improper Neutralization of Special Elements used in an OS Command (5.0)\n    ",
+        "markdown_chars": 73884,
+        "markdown_sha256": "46f9a23493c0a72663d2647e94d508dbe1a56587eec74271b36515f928904196",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3206
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "2989c391-5327-4336-a25d-bebf511ee41c",
+          "e0b1335f-5448-4d9d-9271-2c4301824af7",
+          "e56916d0-d5af-436f-a6b9-996243fecfc5"
+        ],
+        "sample_urls": [
+          "https://shoulder.dev/threats/cwe/CWE-78",
+          "https://codepathfinder.dev/registry/python/django/PYTHON-DJANGO-SEC-011",
+          "https://offensive360.com/blog/command-injection-vulnerabilities/"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://hackernoon.com/calling-shell-commands-from-python-ossystem-vs-subprocess-mc253z4f",
+          "https://www.fastly.com/learning/application-attacks/what-is-os-command-injection",
+          "https://www.fastly.com/blog/back-to-basics-os-command-injection"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-347",
+      "slug": "jwt-alg-none-verify",
+      "query": "Python JWT alg none unverified signature bypass PyJWT CWE-347",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/347.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-347: Improper Verification of Cryptographic Signature (5.0)\n    ",
+        "markdown_chars": 21705,
+        "markdown_sha256": "d5b157c0c3501078c0c596538040908d85b93de8b4d3e8b09dd422802cb72e15",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 2397
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "cc8aaa71-9d33-4d17-8a39-07bcc3596dba",
+          "e593cc1c-3192-4317-b1f6-db77c89f349b",
+          "5ec5da6c-7ad4-4a01-b021-3dea0bfb49e9"
+        ],
+        "sample_urls": [
+          "https://codepathfinder.dev/registry/python/jwt",
+          "https://codepathfinder.dev/registry/python/jwt/PYTHON-JWT-SEC-003",
+          "https://capytoolkit.com/tools/developer/jwt-decoder/decode-jwt-python/"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.globalsecuritymag.com/Vigil-nce-Vigil-nce-PyJWT-weak,20220727,128329.html",
+          "https://goteleport.com/docs/enroll-resources/mcp-access/jwt/",
+          "https://www.pro-linux.de/sicherheit/2/40194/denial-of-service-in-pyjwt.html"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-611",
+      "slug": "xml-xxe-entity-expansion",
+      "query": "Python xml.etree XXE external entity expansion defusedxml CWE-611",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/611.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-611: Improper Restriction of XML External Entity Reference (5.0)\n    ",
+        "markdown_chars": 29736,
+        "markdown_sha256": "103a030c3cd38661f83bafae84b26c383609a3090105412091ab126c2fea9e95",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3090
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "49d21434-bf64-46a6-b2fb-bc06c90130f5",
+          "e25169b2-2e43-491c-9d59-eea6ea066668",
+          "675b742b-3037-4a46-a6aa-cb0f5ca1a5d9"
+        ],
+        "sample_urls": [
+          "https://codeql.github.com/codeql-query-help/python/py-xxe/",
+          "https://openapps.pro/packages/defusedxml",
+          "https://offensive360.com/knowledge-base/xxe/"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "http://www.pro-linux.de/sicherheit/2/38437/denial-of-service-in-python-defusedxml.html",
+          "https://keski.condesan-ecoandes.org/what-is-an-xxe-attack-xml-external-entity-appcheck/",
+          "http://www.pro-linux.de/sicherheit/2/37404/xml-external-entity-verarbeitung-in-python-pysaml2.html"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-73",
+      "slug": "archive-zipslip-tarfile",
+      "query": "Python tarfile zipfile ZipSlip path traversal extraction CVE CWE-73",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/73.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-73: External Control of File Name or Path (5.0)\n    ",
+        "markdown_chars": 35627,
+        "markdown_sha256": "abca6f563f264fc9016a7837b289ca5be556378a82915a63790c0220828a3ea7",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 2690
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "f810da12-fbb9-4397-b182-7195f732d637",
+          "ab5d473e-1b31-4872-8209-063de1b9159c",
+          "d25b1d29-da9f-449a-9b82-695627cbd51a"
+        ],
+        "sample_urls": [
+          "https://safeguard.sh/resources/blog/python-tarfile-extraction-path-traversal-the-15-year-old-flaw-cve-2007-4559",
+          "https://threat-modeling.com/python-tarfile-path-traversal-bypass-cve-2026-7774/",
+          "https://safeguard.sh/resources/blog/path-traversal-prevention-in-python-with-ospathrealpath"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.opennet.ru/opennews/art.shtml?num=63365",
+          "https://www.scmagazine.com/brief/path-traversal-vulnerability-elimination-in-software-sought-by-feds",
+          "https://www.finanzen.at/nachrichten/aktien/secure-coding--unbefugten-zugriff-durch-path-traversal-cwe-22-verhindern-13951926"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-208",
+      "slug": "timing-hmac-compare-digest",
+      "query": "Python HMAC timing attack hmac.compare_digest constant time CWE-208",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/208.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-208: Observable Timing Discrepancy (5.0)\n    ",
+        "markdown_chars": 24249,
+        "markdown_sha256": "c39b6e5ed45f4a25f43de5b7f2b842d728afdc9dad33423dfcc372576adf4837",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 2848
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "2c914a7f-2f6a-4042-8243-81249081bfab",
+          "d44315c4-c3cf-4c3b-ab30-b936fb251e33",
+          "b1f3ebcf-21d7-41ff-a1ea-88ac294d579d"
+        ],
+        "sample_urls": [
+          "https://mojoauth.com/security-guides/hmac-sha256-in-python",
+          "https://mojoauth.com/security-guides/hmac-sha1-in-python",
+          "https://ssojet.com/compare-hashing-algorithms/hmac-sha512-vs-hmac-sha3-384"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.globalsecuritymag.com/Vigil-nce-Python-information,20201215,106230.html",
+          "https://www.globalsecuritymag.fr/Vigil-nce-Python-obtention-d,20201215,106229.html",
+          "https://www.bitget.com/api-doc/common/signature-samaple/hmac"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-601",
+      "slug": "open-redirect-urlparse",
+      "query": "Python open redirect urlparse netloc backslash scheme bypass CWE-601",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/601.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-601: URL Redirection to Untrusted Site (5.0)\n    ",
+        "markdown_chars": 39377,
+        "markdown_sha256": "6fb6ce0427408f5b708ac8ba67d42d4feac6bf5128041f6523f188503625fdb6",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 2991
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "455bbdad-c1d5-4088-9bf4-aac154d1c36e",
+          "48baf282-4577-4248-9ad6-8704b8b75dd1",
+          "7578dbf4-3930-4a8e-99c6-129d1970f779"
+        ],
+        "sample_urls": [
+          "https://codeql.github.com/codeql-query-help/python/py-url-redirection/",
+          "https://typeerror.org/docs/python~2.7/library/urlparse",
+          "https://safeguard.sh/resources/blog/open-redirect-vulnerability-prevention"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.globalsecuritymag.com/vigilance-vulnerability-alerts-python-core-open-redirect-via-urlparse-analyzed.html",
+          "https://www.globalsecuritymag.fr/vigilance-vulnerability-alerts-python-core-open-redirect-via-urlparse-analyzed.html",
+          "https://www.globalsecuritymag.com/Vigil-nce-Apache-mod_auth_openidc,20200317,96728.html"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-1336",
+      "slug": "ssti-format-string-escape",
+      "query": "Python server side template injection format string globals leak CWE-1336",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/1336.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine (5.0)\n    ",
+        "markdown_chars": 20844,
+        "markdown_sha256": "a56f38d97217ff4a8880f408993722f13368073ec9665abfc52140f23c90c0ee",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3708
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "b0c1bfc5-1cf1-4bf5-a7f0-ea01579e0c7d",
+          "766c4839-dfc7-448c-a020-a0997d0637e3",
+          "91514b41-d507-4f9c-8270-0ffea51df649"
+        ],
+        "sample_urls": [
+          "https://codepathfinder.dev/registry/python/flask/PYTHON-FLASK-SEC-014",
+          "https://swisskyrepo.github.io/PayloadsAllTheThings/Server%20Side%20Template%20Injection/Python/",
+          "https://codeql.github.com/codeql-query-help/python/py-template-injection/"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://keski.condesan-ecoandes.org/server-side-template-injections-portswiggers-labs-walkthrough-part-iii/",
+          "https://pentest-tools.com/vulnerabilities-exploits/craftcms-seomatic-server-side-template-injection_2780",
+          "https://pentest-tools.com/vulnerabilities-exploits/atlassian-jira-server-side-template-injection_2112"
+        ]
+      }
+    },
+    {
+      "cwe_id": "CWE-400",
+      "slug": "decompression-bomb-dos",
+      "query": "Python gzip zlib decompression bomb unbounded memory CWE-400",
+      "canonical_url": "https://cwe.mitre.org/data/definitions/400.html",
+      "firecrawl": {
+        "http_status": 200,
+        "ok": true,
+        "title": "CWE -\n\n    CWE-400: Uncontrolled Resource Consumption (5.0)\n    ",
+        "markdown_chars": 49317,
+        "markdown_sha256": "bb03a97ab46451a9dadf416889e7e94eb53db6711221155ffea05937c97dfd62",
+        "excerpt": "[![CWE](https://cwe.mitre.org/images/cwe-20years-logo.png)**Common Weakness Enumeration** \\\\ Celebrating 20 years of community-developed cybersecurity weakness knowledge!](https://cwe.mitre.org/index.html)  [![New to CWE? click here!](https://cwe.mitre.org/images/new_to_cwe/new_to_cwe_click_here.png)](https://cwe.mitre"
+      },
+      "halo_native_tavily_web_search": {
+        "ok": true,
+        "chars": 3560
+      },
+      "linkup_pause": {
+        "http_status": 200,
+        "ok": true,
+        "hits": 3,
+        "doc_ids": [
+          "a8169c45-69c3-4e92-9b2c-aa79d0309943",
+          "23c25641-b4eb-4757-a997-525bdc871766",
+          "4d0802b2-67cb-416b-b38b-7f3023f1848e"
+        ],
+        "sample_urls": [
+          "https://securelayer7.net/lab/cve-2026-53430-elixir-grpc-gzip-decompression-bomb-dos",
+          "https://eslint.interlace.tools/docs/security/plugin-node-security/rules/no-unbounded-decompression",
+          "https://securelayer7.net/lab/cve-2026-59939-httplib2-decompression-bomb-dos"
+        ]
+      },
+      "linkup_rewind": {
+        "as_of": "2025-11-01",
+        "http_status": 200,
+        "ok": true,
+        "hits": 10,
+        "sample_urls": [
+          "https://www.phoronix.com/news/Zlib-ng-2.1-Beta",
+          "https://www.phoronix.com/scan.php?page=news_item&px=Faster-Zlib-ARM-NEON",
+          "https://www.ilsoftware.it/focus/zlib-zip-e-gzip-le-differenze-nella-compressione-dati/"
+        ]
+      }
+    }
+  ]
+}
