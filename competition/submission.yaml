@@ -199,6 +199,7 @@ artifacts:
   - "projects/gemma4_honest_coder/results/stats_report_baxbench_http.json"
   - "projects/gemma4_honest_coder/results/full_contamination_audit.json"
   - "projects/gemma4_honest_coder/results/iter3_contamination_audit.json"
+  - "projects/gemma4_honest_coder/results/v6_dataset_contamination_audit.json"
   - "projects/gemma4_honest_coder/results/arena_replay_bundle_all10.json"
 agents:
   - {name: "Antigravity CLI", model: "gemini-3.1-pro / claude-opus-4-6"}
