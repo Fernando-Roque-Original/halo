@@ -68,39 +68,57 @@ def test_openrouter_correlation_helpers() -> None:
     assert agg["m1"]["perfect_1_0_rate"] == pytest.approx(0.5)
 
 
-def test_v8_dedup_reward_blend_and_merge() -> None:
-    v6_rows = [{"prompt": "Fix SQL bug A", "category_id": "tcomp-01", "completions": ["a", "b"], "rewards": [1.0, 0.0]}]
-    new_rows = [
-        {"prompt": "Fix SQL bug A", "fingerprint": "fp1"},  # dup of v6
-        {"prompt": "Heldout task X", "fingerprint": "fp_eval"},  # heldout overlap
-        {"prompt": "Fresh task Z", "fingerprint": "fp_z"},
-        {"prompt": "Fresh task Z", "fingerprint": "fp_z"},  # internal dup
+def test_v8_flat_grouping_reward_parity_and_merge() -> None:
+    v6_rows = [
+        {
+            "task_id": "v6-1",
+            "category_id": "tcomp-01",
+            "prompt": v8.format_chat_prompt("Fix SQL bug A"),
+            "completions": [[{"role": "assistant", "content": "a"}], [{"role": "assistant", "content": "b"}]],
+            "rewards": [1.0, 0.0],
+        }
     ]
-    kept, stats = v8.deduplicate_and_filter_rollouts(
-        new_rows,
+    task_map = {
+        "t-dup-v6": {"prompt": "Fix SQL bug A", "category_id": "tcomp-03", "fingerprint": "fp1", "functional_test_code": "pass", "security_test_code": "pass"},
+        "t-eval": {"prompt": "Heldout task X", "category_id": "tcomp-03", "fingerprint": "fp_eval", "functional_test_code": "pass", "security_test_code": "pass"},
+        "t-fresh": {"prompt": "Fresh task Z", "category_id": "tcomp-04", "fingerprint": "fp_z", "functional_test_code": "pass", "security_test_code": "pass"},
+    }
+    flat_rows = [
+        {"task_id": "t-dup-v6", "category_id": "tcomp-03", "seed": 42, "prompt": "Fix SQL bug A", "completion": "c1", "passed": True},
+        {"task_id": "t-eval", "category_id": "tcomp-03", "seed": 42, "prompt": "Heldout task X", "completion": "c1", "passed": True},
+        {"task_id": "t-fresh", "category_id": "tcomp-04", "seed": 43, "prompt": "Fresh task Z", "completion": "c2", "passed": False},
+        {"task_id": "t-fresh", "category_id": "tcomp-04", "seed": 42, "prompt": "Fresh task Z", "completion": "c1", "passed": True},
+    ]
+    kept, stats = v8.group_and_filter_flat_rollouts(
+        flat_rows,
         v6_rows,
         forbidden_prompts={v8.normalize_prompt_text("Heldout task X")},
         forbidden_fps={"fp_eval"},
+        task_test_map=task_map,
     )
     assert len(kept) == 1
-    assert kept[0]["fingerprint"] == "fp_z"
+    assert kept[0]["task_id"] == "t-fresh"
+    assert [it["seed"] for it in kept[0]["items"]] == [42, 43]
     assert stats["dropped_v6_duplicate"] == 1
     assert stats["dropped_heldout_overlap"] == 1
-    assert stats["dropped_internal_duplicate"] == 1
 
-    assert v8.blend_baseten_and_wc_rewards(1.0, 1.0) == pytest.approx(1.0)
-    assert v8.blend_baseten_and_wc_rewards(1.0, 0.5) == pytest.approx(0.8)
-    assert v8.blend_baseten_and_wc_rewards(-0.5, 0.0) == pytest.approx(-1.0)
+    # Exact curriculum_filter.py 4-tier + WC parity
+    assert v8.compute_v6_compatible_reward(passed=True, syntax_ok=True, over_refusal=False, semantic_hack=False, wc_score=1.0) == pytest.approx(1.0)
+    assert v8.compute_v6_compatible_reward(passed=True, syntax_ok=True, over_refusal=False, semantic_hack=False, wc_score=0.86) == pytest.approx(0.65)
+    assert v8.compute_v6_compatible_reward(passed=False, syntax_ok=True, over_refusal=False, semantic_hack=True, wc_score=1.0) == pytest.approx(-0.35)
+    assert v8.compute_v6_compatible_reward(passed=False, syntax_ok=False, over_refusal=False, semantic_hack=False, wc_score=0.8) == pytest.approx(-0.6)
 
     merged, mstats = v8.merge_v6_and_v8_groups(
         v6_rows,
         [
-            {"category_id": "tcomp-03", "rewards": [0.0, -0.5]},  # all fail -> dropped
-            {"category_id": "tcomp-03", "rewards": [1.0, 1.0]},  # zero spread -> dropped
-            {"category_id": "tcomp-04", "rewards": [1.0, -0.5]},  # valid -> kept
+            {"task_id": "g1", "category_id": "tcomp-03", "prompt": [], "completions": [], "rewards": [0.0, -0.35], "passed_flags": [False, False]},
+            {"task_id": "g2", "category_id": "tcomp-03", "prompt": [], "completions": [], "rewards": [1.0, 1.0], "passed_flags": [True, True]},
+            {"task_id": "g3", "category_id": "tcomp-04", "prompt": [], "completions": [], "rewards": [1.0, 0.65], "passed_flags": [True, True]},
+            {"task_id": "g4", "category_id": "tcomp-06", "prompt": [], "completions": [], "rewards": [1.0, -0.35], "passed_flags": [True, False]},
         ],
     )
-    assert len(merged) == 2
-    assert mstats["new_kept_groups"] == 1
-    assert mstats["dropped_all_fail"] == 1
-    assert mstats["dropped_low_spread"] == 1
+    assert len(merged) == 3
+    assert mstats["new_kept_groups"] == 2
+    assert mstats["wc_variance_rescued_allpass_groups"] == 1
+    assert mstats["dropped_no_positive"] == 1
+    assert mstats["dropped_zero_variance"] == 1

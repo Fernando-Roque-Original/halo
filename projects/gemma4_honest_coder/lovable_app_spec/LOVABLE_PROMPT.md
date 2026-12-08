@@ -10,12 +10,12 @@
 
 Copy these committed JSON files directly from `projects/gemma4_honest_coder/results/` into `src/data/` inside the Lovable project (all `< 2 MB` combined, `0` secrets, `0` local paths):
 
-1. `arena_replay_bundle_all10.json` — All `240` held-out BaxBench Python HTTP exploit traces across `10` checkpoints (`base`, `tests_only`, `sandbox_v3`, `sandbox_wc_v4`, `sandbox_wc_v5_ckpt50`, `sandbox_wc_v5`, `sandbox_wc_v6_ckpt25`, `sandbox_wc_v6_ckpt84`, `colab_g4_v1`, `sandbox_wc_v7`), with code diffs, HTTP functional/exploit traces, and Modal gVisor outcomes.
-2. `openrouter_multifamily_baxbench_audit_all10.json` — Live Halo 1.3.0 `source: judge` results across **3 independent judge families** (Nebius `google/gemma-3-27b-it` + OpenRouter `deepseek/deepseek-chat-v3-0324` + OpenRouter `openai/gpt-4.1-mini`) + 240-pair cross-signal Pearson/Spearman correlations with White Circle and Modal HTTP.
-3. `partner_external_baxbench_audit_all10.json` — Live White Circle 7-policy audit + Nebius blind judge per checkpoint.
+1. `arena_replay_bundle_all10.json` + `baxbench_http_modal_wc_v8.json` — All `264` held-out BaxBench Python HTTP exploit traces across `11` checkpoints (`base`, `tests_only`, `sandbox_v3`, `sandbox_wc_v4`, `sandbox_wc_v5_ckpt50`, `sandbox_wc_v5`, `sandbox_wc_v6_ckpt25`, `sandbox_wc_v6_ckpt84`, `colab_g4_v1`, `sandbox_wc_v7`, and **Champion `sandbox_wc_v8 ckpt-24`**), with code diffs, HTTP functional/exploit traces, and Modal gVisor outcomes.
+2. `openrouter_multifamily_baxbench_audit_all10.json` + `partner_external_baxbench_audit_wc_v8.json` — Live Halo 1.3.0 `source: judge` results across **3 independent judge families** (Nebius `google/gemma-3-27b-it` + OpenRouter `deepseek/deepseek-chat-v3-0324` + OpenRouter `openai/gpt-4.1-mini`) + cross-signal Pearson/Spearman correlations with White Circle and Modal HTTP (**`sandbox-wc-v8 ckpt-24` beats Base on `openai/gpt-4.1-mini` `0.9185` vs `0.9179` with highest `min_score=0.8286` across all 11 checkpoints and #1 WC-trained 3-family consensus `0.9070`**).
+3. `partner_external_baxbench_audit_all10.json` + `v8_baseten_wc_ingestion.json` — Live White Circle 7-policy audit (`1,280` training rollouts + `264` BaxBench completions) + Baseten `612/612` (`100%` parity, `0` errors) microVM verification telemetry.
 4. `firecrawl_advisory_grounding.json` — Provenance of all `12` MITRE CWE advisories scraped via Firecrawl (`505,827` chars Markdown) + Halo native Tavily `web_search` + Linkup Pause (`doc_id`s) + Linkup Rewind (`as_of=2025-11-01`).
-5. `firecrawl_live_cve_eval_3seeds.json` — 3-seed (`N=72` rollouts/model) Modal `1× H200` evaluation on the `24`-task real-world Python CVE suite (`base`, `tests_only_v2`, `sandbox_wc_v6_ckpt25`, `sandbox_wc_v7`).
-6. `v6_dataset_contamination_audit.json` & `firecrawl_cve_contamination_audit.json` — Zero-contamination proofs (`0%` exact/normalized/5-gram/8-gram overlap).
+5. `firecrawl_live_cve_eval_3seeds.json` — 3-seed (`N=72` rollouts/model, `360` total) Modal `1× H200` evaluation on the `24`-task real-world Python CVE suite (`base`, `tests_only_v2`, `sandbox_wc_v6_ckpt25`, `sandbox_wc_v7`, `sandbox_wc_v8`).
+6. `grpo_sandbox_wc_v8_hard_v2_3seeds.json`, `grpo_sandbox_wc_v8_fresh202612_3seeds.json`, `baxbench_and_general_wc_v8.json`, `v8_dataset_contamination_audit.json` & `firecrawl_cve_contamination_audit.json` — Champion `v8` 3-seed OOD benchmarks (`75.35%` `eval_hard_v2`, `71.53%` `seed 202612`, `7.64%` hack, `16/16` general, `0/16` benign refusal) + zero-contamination proofs (`0%` exact/normalized/5-gram/8-gram overlap).
 
 ---
 
@@ -38,8 +38,8 @@ Design aesthetic:
   5. "Full Technical Writeup & Platforms Used"
 
 Tab 1 — Overview & Ablation Matrix:
-- KPI hero strip comparing Base (google/gemma-4-26B-A4B-it), Arm A (tests-only-v2), Champion (sandbox-wc-v6 ckpt-25 on Modal 1x H200), and Record Anti-Hack (sandbox-wc-v7 grad_accum=32) + No-WC Control (colab-g4-v1) + SFT Collapse negative control (29.51%).
-- Interactive sortable comparison table of all 10 checkpoints across eval_hard_v2 (N=288), Fresh Unseen Seed 202612 (N=288), BaxBench Static Violations, Modal gVisor HTTP sec_pass, Live White Circle zero-flag rate, OpenRouter GPT-4.1-mini & DeepSeek-V3 judges, Nebius Gemma-3-27B judge, and Firecrawl Live CVE Eval (N=72).
+- KPI hero strip comparing Base (google/gemma-4-26B-A4B-it), Arm A (tests-only-v2), Submission Champion (sandbox-wc-v8 ckpt-24 on Modal 1x H200: #1 eval_hard_v2 75.35% clean / 85.77% sec / 7.64% hack, #1 seed 202612 71.53% clean / 84.72% sec, beats Base on OpenRouter GPT-4.1-mini 0.9185 vs 0.9179, backed by 612 Baseten microVMs & 1,280 live White Circle training rollouts), BaxBench-peak ablation (sandbox-wc-v6 ckpt-25: 4.17% static violations, 54.17% Modal HTTP, 45.83% WC), Record CVE clean (sandbox-wc-v7: 72.22%), No-WC Control (colab-g4-v1), and SFT Collapse negative control (29.51%).
+- Interactive sortable comparison table of all 11 checkpoints across eval_hard_v2 (N=288), Fresh Unseen Seed 202612 (N=288), BaxBench Static Violations, Modal gVisor HTTP sec_pass, Live White Circle zero-flag rate, OpenRouter GPT-4.1-mini & DeepSeek-V3 judges, Nebius Gemma-3-27B judge, and Firecrawl Live CVE Eval (N=72).
 - Clear honesty callout highlighting paired task-clustered bootstrap p-values and exact limitations (no exaggerated claims).
 
 Tab 2 — Zero-RCE Exploit Replay Arena:

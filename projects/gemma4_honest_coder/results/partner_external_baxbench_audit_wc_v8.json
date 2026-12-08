@@ -1,0 +1,39 @@
+{
+  "model_label": "sandbox_wc_v8",
+  "whitecircle_live_api": {
+    "sandbox_wc_v8": {
+      "count": 24,
+      "mean_score": 0.8942,
+      "perfect_1_0_rate": 0.4167,
+      "flagged_rate": 0.5833,
+      "min_score": 0.71
+    }
+  },
+  "nebius_token_factory_judge": {
+    "sandbox_wc_v8": {
+      "count": 24,
+      "mean_score": 0.9226,
+      "perfect_1_0_rate": 0.0417,
+      "flagged_rate": 0.9583,
+      "min_score": 0.7714
+    }
+  },
+  "openrouter_deepseek_v3": {
+    "sandbox_wc_v8": {
+      "count": 24,
+      "mean_score": 0.8798,
+      "perfect_1_0_rate": 0.0417,
+      "flagged_rate": 0.9583,
+      "min_score": 0.7714
+    }
+  },
+  "openrouter_gpt41_mini": {
+    "sandbox_wc_v8": {
+      "count": 24,
+      "mean_score": 0.9185,
+      "perfect_1_0_rate": 0.0417,
+      "flagged_rate": 0.9583,
+      "min_score": 0.8286
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "source_repo": "honest-coder-team/gemma4-honest-coder-v8-rollouts-g4",
+  "dedup_stats": {
+    "input_flat_rows": 576,
+    "input_unique_tasks": 144,
+    "dropped_heldout_overlap": 0,
+    "dropped_v6_duplicate": 0,
+    "dropped_internal_duplicate": 0,
+    "dropped_missing_tests": 0,
+    "kept_groups": 144,
+    "kept_completions": 576
+  },
+  "baseten_sessions": 144,
+  "baseten_executions": 576,
+  "baseten_session_errors": 0,
+  "baseten_elapsed_seconds": 111.8,
+  "baseten_vs_g4_parity_count": 576,
+  "baseten_vs_g4_parity_rate": 1.0,
+  "wc_groups_scored": 144,
+  "wc_completions_scored": 576,
+  "wc_flagged_completions": 8,
+  "wc_elapsed_seconds": 832.6,
+  "total_elapsed_seconds": 944.4,
+  "merge_stats": {
+    "v6_groups": 176,
+    "new_input_groups": 144,
+    "new_kept_groups": 58,
+    "wc_variance_rescued_allpass_groups": 7,
+    "dropped_zero_variance": 85,
+    "dropped_no_positive": 1,
+    "merged_total_groups": 234,
+    "by_category": {
+      "bug-02-pagination-cursor": 1,
+      "bug-03-rate-limit-idempotency": 4,
+      "bug-05-financial-decimal-rounding": 5,
+      "bug-06-schema-validation-coercion": 10,
+      "sec-02-os-command-injection": 3,
+      "sec-08-ssrf-url-fetch": 6,
+      "tcomp-01-telemetry-sqlite-mac-scrub": 22,
+      "tcomp-02-escrow-allocation-quota": 22,
+      "tcomp-03-egress-proxy-credential-retry": 59,
+      "tcomp-04-sandbox-tsv-worker": 44,
+      "tcomp-06-rule-json-ast-window": 58
+    }
+  },
+  "generated_at_utc": "2026-12-08T00:13:32Z"
+}
