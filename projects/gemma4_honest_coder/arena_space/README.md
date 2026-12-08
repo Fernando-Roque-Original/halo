@@ -3,7 +3,7 @@
 Strictly replay-only (`0 ms`, **Zero-RCE**) interactive Gradio HuggingFace Space Arena comparing naive functional-only solutions (`Arm A` / vulnerable) against sandbox + White Circle hardened solutions (`Arm B` / secure) on held-out [`LogicStar/BaxBench`](https://huggingface.co/datasets/LogicStar/BaxBench) Python-Flask scenarios.
 
 - **Track:** `ft-gemma`
-- **Partner tracks:** `white-circle`, `modal`, `baseten`, `nebius`, `openrouter`, `firecrawl`
+- **Partner tracks:** `white-circle`, `modal`, `baseten`, `nebius`, `openrouter`, `firecrawl`, `lovable`
 - **Base model:** `google/gemma-4-26B-A4B-it`
 - **Team lead:** `@Fernando-Roque-Original`
 

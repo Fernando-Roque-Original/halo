@@ -2567,6 +2567,17 @@ def load_partner_integrations() -> tuple[PartnerIntegrationFact, ...]:
                 "& Modal with 0% contamination (5-gram max_jaccard=0.0304, 8-gram=0.0) across 360 H200 rollouts."
             ),
         ),
+        PartnerIntegrationFact(
+            platform="Lovable Interactive Research Arena",
+            track_id="lovable",
+            status_badge="Live Public HTTP 200 · Zero-RCE",
+            summary="5-tab public login-free web app (`https://creative-model-compass.lovable.app`)",
+            details=(
+                "Built from `lovable_all11_bundle.json` (682 KB) and full `WRITEUP.md` with SSR `HTTP/2 200` "
+                "(no login required on `/` and `/writeup`), exposing all 11 checkpoints, 264 Modal gVisor HTTP "
+                "traces, 3-family judge correlations, and 12 Firecrawl CWE advisories."
+            ),
+        ),
     )
 
 

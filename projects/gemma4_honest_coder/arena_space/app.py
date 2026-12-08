@@ -65,7 +65,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 TRACK_ID = "ft-gemma"
-PARTNER_TRACKS = "white-circle, modal, baseten, nebius, openrouter, firecrawl"
+PARTNER_TRACKS = "white-circle, modal, baseten, nebius, openrouter, firecrawl, lovable"
 BASE_MODEL_ID = "google/gemma-4-26B-A4B-it"
 TEAM_LEAD = "@Fernando-Roque-Original"
 
@@ -991,6 +991,7 @@ Team lead: `{TEAM_LEAD}` | Track: `{TRACK_ID}` | Partner tracks: `[{PARTNER_TRAC
 | **Nebius Token Factory** (`nebius`) | Independent reference-free blind LLM judge (`source: judge`, `include_reference=False`) | `google/gemma-3-27b-it` audited `264/264` held-out BaxBench completions across 11 checkpoints (`0.9167–0.9292`). |
 | **OpenRouter** (`openrouter`) | Cross-family blind LLM security judges via Halo `run_offline_reward_scoring` | `528/528` BaxBench audits across `openai/gpt-4.1-mini` (`v8` beats Base `0.9185 > 0.9179`, `tests-only` dead last `0.8994`, `4x` stronger WC correlation `r=0.4005`) & `deepseek/deepseek-chat-v3-0324` (`rho=0.4665` vs Modal HTTP). |
 | **Firecrawl** (`firecrawl`) | Live MITRE CWE advisory grounding (+ Halo Tavily & Linkup Pause/Rewind) | Scraped `12/12` MITRE CWE pages (`505,827` chars) grounding our 24-task `0%`-contamination Real-World Python CVE Suite (`24/24` Baseten & Modal parity, `360` H200 rollouts). |
+| **Lovable** (`lovable`) | Public zero-sign-in Zero-RCE React research dashboard & Exploit Replay Arena | Published live at `https://creative-model-compass.lovable.app` (`HTTP/2 200` SSR, 5 interactive tabs covering all `11` checkpoints, `264` Modal gVisor HTTP traces, 3-family judges, 12 CWE advisories & full `WRITEUP.md`). |
 | **HuggingFace** | Managed `1x H200` / CPU Jobs, checkpoints, datasets & zero-sign-in Static Space | Hosts `v8 ckpt-24` adapter, 234-group dataset, held-out suites, unified trajectories & strictly replay-only (Zero-RCE) `sdk: static` Arena Space + writeup. |
 | **Google Colab G4** | Collaborator `@Aulo007` `1x RTX PRO 6000 Blackwell 96 GB` rollout factory & control | Generated `576` initial rollouts + `colab-g4-v1` no-WC control (`70.14%` on `202612`, `37.50%` WC) + `576` targeted `tcomp-03/04/06` rollouts powering champion `sandbox-wc-v8`. |
 """
