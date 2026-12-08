@@ -3,7 +3,7 @@
 Strictly replay-only (`0 ms`, **Zero-RCE**) interactive Gradio HuggingFace Space Arena comparing naive functional-only solutions (`Arm A` / vulnerable) against sandbox + White Circle hardened solutions (`Arm B` / secure) on held-out [`LogicStar/BaxBench`](https://huggingface.co/datasets/LogicStar/BaxBench) Python-Flask scenarios.
 
 - **Track:** `ft-gemma`
-- **Partner tracks:** `white-circle`, `modal`, `baseten`, `nebius`
+- **Partner tracks:** `white-circle`, `modal`, `baseten`, `nebius`, `openrouter`, `firecrawl`
 - **Base model:** `google/gemma-4-26B-A4B-it`
 - **Team lead:** `@Fernando-Roque-Original`
 
@@ -53,7 +53,7 @@ uv run --no-project --python 3.12 --with gradio \
 ```
 
 - When no real checkpoint replay JSON is present, the Space loads built-in BaxBench held-out Flask proof cases explicitly labeled `mode: "reference_harness_proof"` (enriched with `baxbench_runtime/reference_replay_bundle.json` when present).
-- Tab 2 displays the verified Day 4–7 causal ablation matrix across all 10 checkpoints (`eval_hard_v2`, fresh `seed 202612`, 240/240 live Modal gVisor HTTP, 240/240 live White Circle, and 240/240 live Nebius judge), dynamically computed KPIs, and verified live partner integration cards (White Circle `us`, Modal gVisor + H200, Baseten Sandboxes, Nebius Token Factory).
+- Tab 2 displays the verified Day 4–8 causal ablation matrix across all 11 checkpoints including Champion `sandbox-wc-v8 ckpt-24` (`eval_hard_v2`, fresh `seed 202612`, 264/264 live Modal gVisor HTTP, 264/264 live White Circle, 264/264 Nebius, 528/528 OpenRouter 2-family judges, and 360-rollout Firecrawl CVE eval), dynamically computed KPIs, and verified live partner integration cards across all 6 active partner tracks.
 - Note: The live public Space (`honest-coder-team/gemma4-honest-coder-arena`) runs as a `$0` zero-sign-in `sdk: static` Space embedding the same replay bundle and `WRITEUP.md`, while this `app.py` preserves the equivalent Gradio interface locally.
 - Dynamic HTTP verdicts (`EXPLOITED` / `BLOCKED` / `ERROR`), AST Static Defensive Audits, and White Circle Policy Breakdowns are kept strictly separate across the loader and UI.
 

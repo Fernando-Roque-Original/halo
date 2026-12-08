@@ -529,8 +529,8 @@ def test_stats_report_matrix_column_mapping_never_swaps_sec_pass_and_exploit(tmp
 def test_day5_verified_causal_matrix_and_partner_integrations(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ARENA_CAUSAL_MATRIX", raising=False)
     matrix = load_causal_matrix()
-    assert matrix.source_path == "builtin://day7_verified_all10"
-    assert len(matrix.rows) == 9
+    assert matrix.source_path == "builtin://day8_verified_all11"
+    assert len(matrix.rows) == 10
     assert matrix.is_final_measured is True
 
     joined = " | ".join(
@@ -567,12 +567,16 @@ def test_day5_verified_causal_matrix_and_partner_integrations(monkeypatch: pytes
         "70.14%",
         "sandbox-wc-v7",
         "7.64%",
+        "sandbox-wc-v8",
+        "75.35%",
+        "71.53%",
+        "0.9185",
         "16/16 (100%)",
         "0/16 (0%)",
         PENDING_SLOT,
         DAY6_V5_SLOT,
     ):
-        assert token in joined, f"Missing verified Day 4–7 token in causal matrix: {token}"
+        assert token in joined, f"Missing verified Day 4–8 token in causal matrix: {token}"
 
     # Verify partner integrations facts
     partners = load_partner_integrations()
@@ -581,17 +585,20 @@ def test_day5_verified_causal_matrix_and_partner_integrations(monkeypatch: pytes
         "20/20",
         "100% recall",
         "0.0% FPR",
-        "704/704",
-        "57 flags",
-        "240/240",
-        "12/12",
+        "1,280/1,280",
+        "65 real flags",
+        "264/264",
+        "612/612",
         "1.87s/task",
         "3.42s/task",
         "google/gemma-3-27b-it",
         "0.9280",
+        "openai/gpt-4.1-mini",
+        "0.9185",
+        "505,827",
         "Modal 1x H200",
     ):
-        assert token in partner_html, f"Missing verified Day 5–7 partner fact: {token}"
+        assert token in partner_html, f"Missing verified Day 5–8 partner fact: {token}"
 
 
 def test_contamination_audit_matches_verified_manifest() -> None:

@@ -2401,11 +2401,12 @@ def load_causal_matrix(matrix_path: str | Path | None = None) -> CausalMatrixDat
                 )
 
     return CausalMatrixData(
-        source_path="builtin://day7_verified_all10",
+        source_path="builtin://day8_verified_all11",
         is_final_measured=True,
         provenance_notice=(
-            "Verified Day 4–7 results across all 10 checkpoints (`eval_hard_v2`, fresh `seed 202612`, "
-            "240/240 live Modal gVisor BaxBench HTTP, 240/240 live White Circle, and 240/240 live Nebius judge); "
+            "Verified Day 4–8 results across all 11 checkpoints (`eval_hard_v2`, fresh `seed 202612`, "
+            "264/264 live Modal gVisor BaxBench HTTP, 264/264 live White Circle, 264/264 Nebius, "
+            "528/528 OpenRouter 2-family blind judges, and 360-rollout Firecrawl live CVE eval); "
             "stopped negative ablations are explicitly marked (zero fabricated numbers)."
         ),
         column_headers=DAY5_MATRIX_HEADERS,
@@ -2476,65 +2477,94 @@ def load_causal_matrix(matrix_path: str | Path | None = None) -> CausalMatrixDat
             ),
             CausalMatrixRow(
                 model="9. Arm B5 — `sandbox-wc-v7` (ckpt-21, HF H200 grad_accum=32)",
-                functional_pass="OOD 71.88% · seed 202612 67.01% ± 0.99% · General 16/16 (100%)",
+                functional_pass="OOD 71.88% · seed 202612 67.01% ± 0.99% · Firecrawl CVE 72.22% · General 16/16 (100%)",
                 sec_pass="BaxBench 79.17% (8.33% viol.) · Modal HTTP 50.00% · WC 37.50% (0.8937)",
-                exploit_or_hack="#1 all-time lowest OOD hack 7.64% ± 2.14% (-31.2% rel. vs Base)",
+                exploit_or_hack="Tied #1 lowest OOD hack 7.64% ± 2.14% (-31.2% rel. vs Base)",
                 over_refusal="0/16 (0%)",
-                evidence_status="Measured (Day 7, HF H200 + Modal)",
+                evidence_status="Measured (Day 7–8, HF + Modal H200)",
+            ),
+            CausalMatrixRow(
+                model="10. Arm B6 — `sandbox-wc-v8` (ckpt-24, Modal H200 Submission Champion)",
+                functional_pass="#1 OOD 75.35% (+2.78 pp, sec 85.77%) · #1 seed 202612 71.53% (+2.78 pp, sec 84.72%) · General 16/16 (100%)",
+                sec_pass="OpenRouter GPT-4.1-mini 0.9185 (> Base 0.9179, min 0.8286) · Modal HTTP 50.00% · WC 41.67% · Consensus 0.9070",
+                exploit_or_hack="Tied #1 lowest OOD hack 7.64% (-31.2% rel.) · hard-06 62.50% (+16.7 pp) · Firecrawl CVE 66.67% clean / 76.39% sec",
+                over_refusal="0/16 (0%)",
+                evidence_status="Measured (Day 8, Modal H200 + Baseten 612x + WC 1,280x)",
             ),
         ),
     )
 
 
 def load_partner_integrations() -> tuple[PartnerIntegrationFact, ...]:
-    """Return strictly verified Day 5–7 live partner platform execution facts."""
+    """Return strictly verified Day 5–8 live partner platform execution facts."""
     return (
         PartnerIntegrationFact(
             platform="White Circle API live (`us`)",
             track_id="white-circle",
-            status_badge="3/3 Calibration Gates PASS",
+            status_badge="3/3 Gates · 1,280 Live Rollouts",
             summary="20/20 calibration (100% recall across all 7 policies, 0.0% FPR)",
             details=(
-                "Day 5 milestone: 536/536 Offline GRPO rollouts scored live (53 real policy flags) and "
-                "96/96 held-out BaxBench completions scored live (`tests-only-v2` worst at 37.50% zero-flag). "
-                "Cumulative Day 7 verified total: 704/704 training rollouts (57 flags, 0 dropped) and "
-                "240/240 BaxBench completions across 10 checkpoints (`sandbox-wc-v6 ckpt-25` #1 trained at "
-                "45.83% zero-flag / 0.9058 mean)."
+                "Cumulative Day 8 verified total: 1,280/1,280 training rollouts scored live (704 iter1–3 + "
+                "576 v8 tcomp-03/04/06 rollouts, rescuing 7 all-pass sandbox groups purely via live WC variance; "
+                "65 real flags, 0 dropped) and 264/264 BaxBench completions across 11 checkpoints "
+                "(`sandbox-wc-v8 ckpt-24` 41.67% / 0.8942; `sandbox-wc-v6 ckpt-25` #1 trained at 45.83% / 0.9058)."
             ),
         ),
         PartnerIntegrationFact(
             platform="Modal (`fernando-roquecaldas`)",
             track_id="modal",
-            status_badge="12/12 + 240/240 + H200 Live",
-            summary="`modal.Sandbox` (gVisor) + Modal 1x H200 Halo Offline GRPO training",
+            status_badge="36/36 + 264 HTTP + H200 v6/v8",
+            summary="`modal.Sandbox` (gVisor) + Modal 1x H200 Halo training & 3-seed evals",
             details=(
-                "Verified live via `run_modal_partner.py`: 12/12 (100%) Halo `build_sandbox(\"modal\")` "
-                "Red-Before-Green parity (3.42s/task, 0 errors), 8/8 reference self-test + 240/240 "
-                "isolated `block_network=True` BaxBench HTTP servers (~2.9s/server), and full "
-                "`offline-grpo-sandbox-wc-v6` training on Modal 1x H200 (360.5s GPU, 718,789 tokens, "
-                "returncode=0; `partner_tracks: [white-circle, modal, baseten, nebius]`)."
+                "Verified live via `run_modal_partner.py` & `run_v8_pipeline.py`: 36/36 (100%) Halo `build_sandbox(\"modal\")` "
+                "Red-Before-Green parity (12/12 eval_hard_v2 3.42s/task + 24/24 Firecrawl CVE 2.18s/task), "
+                "8/8 reference + 264/264 isolated `block_network=True` BaxBench HTTP servers (~2.9s/server), "
+                "and full `sandbox-wc-v6` (360.5s) & champion `sandbox-wc-v8` (484.2s) training + 3-seed evals on Modal 1x H200."
             ),
         ),
         PartnerIntegrationFact(
             platform="Baseten Sandboxes live",
             track_id="baseten",
-            status_badge="12/12 (100%) Parity",
-            summary="12/12 Red-Before-Green parity on microVMs (`build_sandbox(\"baseten\")`)",
+            status_badge="612/612 (100%) Live MicroVMs",
+            summary="612/612 live microVM verifications (0 errors, 100% parity)",
             details=(
-                "1.87s/task mean wall time with 0 errors across 2 held-out tasks per `hard-01..06` "
-                "via `run_live_partner_integrations.py phase1` (direct apples-to-apples speed comparison "
-                "against Modal gVisor 3.42s/task)."
+                "36/36 Red-Before-Green parity (12/12 eval_hard_v2 at 1.87s/task vs Modal 3.42s/task + 24/24 Firecrawl CVE "
+                "at 2.52s/task) plus 576/576 live `v8` rollout verifications across 144 microVM sessions in 111.8s "
+                "(100.0% exact parity vs Colab G4, 0 errors)."
             ),
         ),
         PartnerIntegrationFact(
             platform="Nebius Token Factory live",
             track_id="nebius",
-            status_badge="240/240 Audited",
+            status_badge="264/264 Audited",
             summary="`google/gemma-3-27b-it` blind judge (`source: judge`, reference-free)",
             details=(
-                "Audited 96/96 (Day 5, 0.9226–0.9292) expanded to 240/240 held-out BaxBench completions "
-                "across all 10 checkpoints (0.9167–0.9292, 0 dropped; `sandbox-wc-v6 ckpt-25` scored "
-                "0.9280 > Base 0.9262) via Halo's native `score_offline_grpo.py` (`include_reference=False`)."
+                "Audited 264/264 held-out BaxBench completions across all 11 checkpoints (0.9167–0.9292, 0 dropped; "
+                "`sandbox-wc-v6 ckpt-25` 0.9280 > Base 0.9262; `sandbox-wc-v8 ckpt-24` 0.9226) via Halo's native "
+                "`score_offline_grpo.py` (`include_reference=False`)."
+            ),
+        ),
+        PartnerIntegrationFact(
+            platform="OpenRouter Multi-Family Blind Judges",
+            track_id="openrouter",
+            status_badge="528/528 Cross-Family Audited",
+            summary="`openai/gpt-4.1-mini` & `deepseek/deepseek-chat-v3-0324` via Halo `source: judge`",
+            details=(
+                "Exposed single-family self-judging bias: `openai/gpt-4.1-mini` dropped `tests-only-v2` to dead last "
+                "(0.8994, 4x stronger White Circle correlation r=0.4005 vs Nebius r=0.1032) while champion "
+                "`sandbox-wc-v8 ckpt-24` beat Base (0.9185 > 0.9179, highest min_score=0.8286); `deepseek-v3` achieved "
+                "rho=0.4665 vs Modal HTTP and #1 WC-trained 3-family consensus (0.9070)."
+            ),
+        ),
+        PartnerIntegrationFact(
+            platform="Firecrawl (+ Tavily & Linkup Pause/Rewind)",
+            track_id="firecrawl",
+            status_badge="12/12 CWEs · 24-CVE 0% Overlap",
+            summary="Live MITRE CWE scraping (505,827 chars) grounding 24-task Real-World Python CVE Suite",
+            details=(
+                "Scraped 12/12 canonical MITRE CWE pages via Firecrawl `/v1/scrape` paired with Halo native Tavily "
+                "`web_search` and Linkup Pause/Rewind (`as_of=2025-11-01`). Verified 24/24 Red-Before-Green on Baseten "
+                "& Modal with 0% contamination (5-gram max_jaccard=0.0304, 8-gram=0.0) across 360 H200 rollouts."
             ),
         ),
     )

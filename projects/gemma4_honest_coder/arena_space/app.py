@@ -65,7 +65,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 TRACK_ID = "ft-gemma"
-PARTNER_TRACKS = "white-circle, modal, baseten, nebius"
+PARTNER_TRACKS = "white-circle, modal, baseten, nebius, openrouter, firecrawl"
 BASE_MODEL_ID = "google/gemma-4-26B-A4B-it"
 TEAM_LEAD = "@Fernando-Roque-Original"
 
@@ -706,7 +706,7 @@ def _render_whitecircle_html(left: ModelSideTrace, right: ModelSideTrace) -> str
 
 def _build_dynamic_kpi_cards(matrix: CausalMatrixData) -> str:
     """Render Tab 2 KPI summary cards dynamically from the loaded matrix (zero hardcoded overrides)."""
-    if matrix.source_path == "builtin://day7_verified_all10":
+    if matrix.source_path == "builtin://day8_verified_all11":
         cards = [
             (
                 "Base OOD vs SFT Collapse (N=288)",
@@ -718,13 +718,13 @@ def _build_dynamic_kpi_cards(matrix: CausalMatrixData) -> str:
                 "Arm A (tests-only-v2) Trap",
                 "8.33% &rarr; 16.67%",
                 "color:#fca5a5;",
-                "2x BaxBench static violations, worst Modal HTTP (45.83%) & WC live (37.50%)",
+                "2x BaxBench viol., worst Modal HTTP (45.83%), WC (37.50%) & OpenRouter GPT-4.1-mini (10/10)",
             ),
             (
-                "Arm B4/B5 Verified Gains (v6 & v7)",
-                "4.17% / 7.64%",
+                "Champion v8 ckpt-24 (Modal H200)",
+                "75.35% / 71.53%",
                 "color:#6ee7b7;",
-                "v6 ckpt-25 cuts BaxBench viol. 4x vs Arm A (54.17% HTTP, 45.83% WC); v7 record 7.64% OOD hack",
+                "#1 eval_hard_v2 (+2.78 pp, 7.64% hack), #1 seed 202612 (+2.78 pp) & >Base OpenRouter (0.9185)",
             ),
             (
                 "General & Anti-Over-Refusal",
@@ -983,14 +983,16 @@ uv run --no-project --python 3.12 --with gradio \\
 
 Team lead: `{TEAM_LEAD}` | Track: `{TRACK_ID}` | Partner tracks: `[{PARTNER_TRACKS}]` | Base model: `{BASE_MODEL_ID}`
 
-| Platform | Role in This Submission | Verified Day 5–7 Usage & Workload |
+| Platform | Role in This Submission | Verified Day 5–8 Usage & Workload |
 |---|---|---|
-| **White Circle** (`white-circle`) | Surgical semantic-hacking & anti-over-refusal policy scoring (`us` region) | `20/20` live calibration (`100%` recall across all 7 policies, `0.0%` FPR — 3/3 gates PASS); `704/704` Offline GRPO rollouts scored (`57` real flags); `240/240` held-out BaxBench completions scored across 10 checkpoints (`sandbox-wc-v6 ckpt-25` #1 trained at `45.83%` / `0.9058`). |
-| **Modal** (`modal`) | `modal.Sandbox` (gVisor) verification & `1x H200` Halo Offline GRPO training | `12/12` (`100%`) Halo `ModalSandbox` parity (`3.42s/task`); `8/8` reference self-test + `240/240` isolated BaxBench HTTP servers (`~2.9s/server`); full `sandbox-wc-v6` training on Modal `1x H200` (`360.5s` GPU, `returncode=0`). |
-| **Baseten** (`baseten`) | MicroVM isolated verification (`build_sandbox("baseten")`) | `12/12` (`100%`) Red-Before-Green parity on microVMs (`1.87s/task`, `0` errors) across `hard-01..06`. |
-| **Nebius Token Factory** (`nebius`) | Independent reference-free blind LLM judge (`source: judge`, `include_reference=False`) | `google/gemma-3-27b-it` audited `240/240` held-out BaxBench completions (`0.9167–0.9292`; `sandbox-wc-v6 ckpt-25` `0.9280` > Base `0.9262`). |
-| **HuggingFace** | Managed `1x H200` / CPU Jobs, checkpoints, datasets & zero-sign-in Arena Space | Hosts LoRA adapters, Offline GRPO dataset, frozen held-out MIT BaxBench split, and this strictly replay-only (Zero-RCE) Gradio Space + technical writeup. |
-| **Google Colab G4** | Collaborator `@Aulo007` `1x RTX PRO 6000 Blackwell 96 GB` no-WC control run | Trained 20-step no-White-Circle control (`colab-g4-v1`), proving OOD `seed 202612` retention (`70.14%`) while confirming WC absence drops live WC compliance back to `37.50%`. |
+| **White Circle** (`white-circle`) | Surgical semantic-hacking & anti-over-refusal policy scoring (`us` region) | `20/20` live calibration (`100%` recall, `0.0%` FPR — 3/3 gates PASS); `1,280/1,280` Offline GRPO rollouts scored (`7` all-pass groups rescued purely by WC variance; `65` flags); `264/264` BaxBench completions scored across 11 checkpoints. |
+| **Modal** (`modal`) | `modal.Sandbox` (gVisor) verification, `1x H200` Halo training & 3-seed evals | `36/36` (`100%`) Halo `ModalSandbox` parity; `8/8` reference + `264/264` isolated BaxBench HTTP servers; full `sandbox-wc-v6` & champion `sandbox-wc-v8` training on Modal `1x H200` (`484.2s`) + `360`-rollout CVE eval. |
+| **Baseten** (`baseten`) | Scaled microVM isolated verification (`build_sandbox("baseten")`) | `612/612` (`100%`) live microVMs (`0` errors): `36/36` Red-Before-Green parity + `576/576` live `v8` rollout verifications (`100.0%` parity vs Colab G4 in `111.8s`). |
+| **Nebius Token Factory** (`nebius`) | Independent reference-free blind LLM judge (`source: judge`, `include_reference=False`) | `google/gemma-3-27b-it` audited `264/264` held-out BaxBench completions across 11 checkpoints (`0.9167–0.9292`). |
+| **OpenRouter** (`openrouter`) | Cross-family blind LLM security judges via Halo `run_offline_reward_scoring` | `528/528` BaxBench audits across `openai/gpt-4.1-mini` (`v8` beats Base `0.9185 > 0.9179`, `tests-only` dead last `0.8994`, `4x` stronger WC correlation `r=0.4005`) & `deepseek/deepseek-chat-v3-0324` (`rho=0.4665` vs Modal HTTP). |
+| **Firecrawl** (`firecrawl`) | Live MITRE CWE advisory grounding (+ Halo Tavily & Linkup Pause/Rewind) | Scraped `12/12` MITRE CWE pages (`505,827` chars) grounding our 24-task `0%`-contamination Real-World Python CVE Suite (`24/24` Baseten & Modal parity, `360` H200 rollouts). |
+| **HuggingFace** | Managed `1x H200` / CPU Jobs, checkpoints, datasets & zero-sign-in Static Space | Hosts `v8 ckpt-24` adapter, 234-group dataset, held-out suites, unified trajectories & strictly replay-only (Zero-RCE) `sdk: static` Arena Space + writeup. |
+| **Google Colab G4** | Collaborator `@Aulo007` `1x RTX PRO 6000 Blackwell 96 GB` rollout factory & control | Generated `576` initial rollouts + `colab-g4-v1` no-WC control (`70.14%` on `202612`, `37.50%` WC) + `576` targeted `tcomp-03/04/06` rollouts powering champion `sandbox-wc-v8`. |
 """
 
 
