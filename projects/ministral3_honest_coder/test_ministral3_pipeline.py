@@ -321,10 +321,10 @@ def test_checkpoint_selection_and_path_sanitization() -> None:
     dirty = {
         "config": {
             "train_files": [
-                r"C:\Users\ferna\Desktop\03 - Projetos e Código\Halo\data_artifacts\datasets\ministral3_offline_grpo_sandbox_wc_v1.jsonl"
+                r"C:\Users\alice\workspace\halo_runs\data_artifacts\datasets\ministral3_offline_grpo_sandbox_wc_v1.jsonl"
             ],
             "eval_files": [
-                r"C:\Users\ferna\Desktop\03 - Projetos e Código\Halo\halo-private-mistral\projects\ministral3_honest_coder\eval_suite\eval_hard_v2.jsonl"
+                r"C:\Users\alice\workspace\halo_runs\projects\ministral3_honest_coder\eval_suite\eval_hard_v2.jsonl"
             ],
         },
         "eval_source": "/tmp/proj_m3/eval_suite/eval_hard_v2.jsonl",

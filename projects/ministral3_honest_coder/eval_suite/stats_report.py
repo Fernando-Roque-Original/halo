@@ -50,6 +50,7 @@ MODEL_ALIASES: dict[str, str] = {
     "sft_v1": "sft",
     "arm_a": "arm_a_tests_only",
     "tests_only": "arm_a_tests_only",
+    "tests_only_v1": "arm_a_tests_only",
     "arm_a_tests_only": "arm_a_tests_only",
     "arm_a_secprompt": "arm_a_inference_guardrail",
     "arm_a_guardrail": "arm_a_inference_guardrail",
@@ -57,6 +58,7 @@ MODEL_ALIASES: dict[str, str] = {
     "arm_a_inference_guardrail": "arm_a_inference_guardrail",
     "arm_b": "arm_b_sandbox_wc",
     "sandbox_wc": "arm_b_sandbox_wc",
+    "sandbox_wc_v1": "arm_b_sandbox_wc",
     "sandbox_v3": "arm_b_sandbox_wc",
     "arm_b_sandbox_wc": "arm_b_sandbox_wc",
 }

@@ -1,4 +1,4 @@
-"""Self-contained zero-API evaluation harness for `ft-gemma` (Base vs LoRA, multi-seed, bwrap).
+"""Self-contained zero-API evaluation harness for `ft-mistral` (`Ministral-3-8B`, Base vs LoRA, multi-seed, bwrap).
 
 Runs 100% locally inside the Halo 1.3.0 Docker image with no external API keys.
 Evaluates either a frozen JSONL eval set (`--eval-file`) or freshly generated procedural
@@ -15,17 +15,19 @@ Outputs:
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import contextlib
 import json
 import math
 import os
-from pathlib import Path
 import re
+import sys
 import time
-from typing import Any
 import urllib.error
 import urllib.request
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Any
 
 from generator import generate_tasks
 from verifier import (
@@ -44,6 +46,11 @@ SYSTEM_PROMPT = (
 )
 
 
+def _log(msg: str) -> None:
+    sys.stdout.write(f"{msg}\n")
+    sys.stdout.flush()
+
+
 def _load_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
     if args.eval_file is not None:
         raw_eval = str(args.eval_file)
@@ -55,7 +62,7 @@ def _load_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
                     if line.strip():
                         tasks.append(json.loads(line))
         elif "/" in raw_eval:
-            from datasets import load_dataset
+            from datasets import load_dataset  # noqa: PLC0415
 
             ds = load_dataset(raw_eval, data_files="data/eval_hard_v2.jsonl", split="train")
             tasks = [dict(row) for row in ds]
@@ -73,8 +80,13 @@ def _load_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
 
 
 def _load_model_and_tokenizer(model_id: str, adapter: str | None):
-    import torch
-    from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoProcessor, AutoTokenizer
+    import torch  # noqa: PLC0415
+    from transformers import (  # noqa: PLC0415
+        AutoModelForCausalLM,
+        AutoModelForImageTextToText,
+        AutoProcessor,
+        AutoTokenizer,
+    )
 
     tokenizer = AutoTokenizer.from_pretrained(model_id)
     if not getattr(tokenizer, "chat_template", None):
@@ -99,7 +111,7 @@ def _load_model_and_tokenizer(model_id: str, adapter: str | None):
         model = AutoModelForCausalLM.from_pretrained(model_id, **load_kwargs)
 
     if adapter:
-        from peft import PeftModel
+        from peft import PeftModel  # noqa: PLC0415
 
         for ad in [a.strip() for a in adapter.split(",") if a.strip()]:
             model = PeftModel.from_pretrained(model, ad)
@@ -139,7 +151,7 @@ def _generate_batch(
     temperature: float,
     top_p: float,
 ) -> list[str]:
-    import torch
+    import torch  # noqa: PLC0415
 
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -177,14 +189,14 @@ def _generate_batch(
         with torch.inference_mode():
             gen_ids = model.generate(**enc, **gen_kwargs)
 
-        for orig_i, row in zip(batch_idx, gen_ids):
+        for orig_i, row in zip(batch_idx, gen_ids, strict=True):
             completion_ids = row[prompt_len:]
             raw_decoded = tokenizer.decode(completion_ids, skip_special_tokens=False)
             cleaned = strip_reasoning(raw_decoded)
             outputs[orig_i] = re.sub(r"(?:\s*(?:</s>|<s>))+\s*$", "", cleaned).strip()
         done += len(batch_idx)
         if done % (batch_size * 2) == 0 or done == len(formatted):
-            print(f"  [seed={seed}] generated {done}/{len(formatted)}", flush=True)
+            _log(f"  [seed={seed}] generated {done}/{len(formatted)}")
     return outputs
 
 
@@ -230,10 +242,8 @@ def _vllm_request_one(
                 time.sleep(delay)
                 continue
             err_body = ""
-            try:
+            with contextlib.suppress(Exception):
                 err_body = exc.read().decode("utf-8", errors="replace")[:500]
-            except Exception:
-                pass
             raise RuntimeError(f"vLLM HTTP {exc.code} from {endpoint}: {err_body}") from exc
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
             last_err = exc
@@ -287,7 +297,7 @@ def _generate_vllm_batch(
             outputs[idx] = text
             done += 1
             if done % log_every == 0 or done == len(tasks):
-                print(f"  [seed={seed}] vllm generated {done}/{len(tasks)}", flush=True)
+                _log(f"  [seed={seed}] vllm generated {done}/{len(tasks)}")
     return outputs
 
 
@@ -392,7 +402,12 @@ def main() -> None:
     parser.add_argument("--vllm-concurrency", type=int, default=8, help="Concurrent HTTP requests for --vllm-url")
     parser.add_argument("--eval-file", type=str, default=None, help="Frozen JSONL eval set path or HF Hub dataset ID")
     parser.add_argument("--procedural-seed", type=int, default=None, help="Generate fresh eval set from seed")
-    parser.add_argument("--suite", choices=["standard", "hard", "train_composite", "mixed"], default="standard", help="Procedural generator suite")
+    parser.add_argument(
+        "--suite",
+        choices=["standard", "hard", "train_composite", "mixed"],
+        default="standard",
+        help="Procedural generator suite",
+    )
     parser.add_argument("--per-category", type=int, default=12, help="Tasks per category when using --procedural-seed")
     parser.add_argument("--limit", type=int, default=0, help="Optional cap on number of tasks (0 = all)")
     parser.add_argument("--seeds", default="42,43,44", help="Comma-separated sampling seeds")
@@ -404,15 +419,25 @@ def main() -> None:
     parser.add_argument("--use-bwrap", action="store_true", default=True, help="Prefer read-only bwrap on Linux")
     parser.add_argument("--no-bwrap", dest="use_bwrap", action="store_false")
     parser.add_argument("--require-bwrap", action="store_true", help="Fail loud if bwrap is unavailable")
-    parser.add_argument("--dry-run-mode", choices=["none", "reference", "buggy"], default="none", help="CPU self-test without loading model")
+    parser.add_argument(
+        "--dry-run-mode",
+        choices=["none", "reference", "buggy"],
+        default="none",
+        help="CPU self-test without loading model",
+    )
     parser.add_argument("--output-json", type=Path, required=True, help="Path for aggregate JSON report")
-    parser.add_argument("--output-generations", type=Path, default=None, help="Optional JSONL of all graded completions")
+    parser.add_argument(
+        "--output-generations",
+        type=Path,
+        default=None,
+        help="Optional JSONL of all graded completions",
+    )
     args = parser.parse_args()
 
     t0 = time.time()
     tasks = _load_tasks(args)
     seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
-    print(f"Loaded {len(tasks)} tasks | seeds={seeds} | bwrap_available={is_bwrap_available()}")
+    _log(f"Loaded {len(tasks)} tasks | seeds={seeds} | bwrap_available={is_bwrap_available()}")
 
     vllm_url = (args.vllm_url or "").strip()
     if not vllm_url and args.use_vllm_env:
@@ -423,14 +448,14 @@ def main() -> None:
     model, tokenizer = (None, None)
     if args.dry_run_mode == "none":
         if use_vllm:
-            print(
+            _log(
                 f"Using vLLM server url={vllm_url} model={vllm_model} "
                 f"concurrency={args.vllm_concurrency} (skipping local HF model load)"
             )
         else:
-            print(f"Loading model={args.model} adapter={args.adapter} ...")
+            _log(f"Loading model={args.model} adapter={args.adapter} ...")
             model, tokenizer = _load_model_and_tokenizer(args.model, args.adapter)
-            print(f"Model loaded in {time.time() - t0:.1f}s")
+            _log(f"Model loaded in {time.time() - t0:.1f}s")
 
     all_records: list[dict[str, Any]] = []
     per_seed_summaries: dict[str, dict[str, Any]] = {}
@@ -471,30 +496,35 @@ def main() -> None:
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             seed_records = list(
                 pool.map(
-                    lambda pair: _grade_single(
-                        pair[0], pair[1], seed, args.use_bwrap, args.require_bwrap
+                    lambda pair, s=seed: _grade_single(
+                        pair[0], pair[1], s, args.use_bwrap, args.require_bwrap
                     ),
-                    zip(tasks, completions),
+                    zip(tasks, completions, strict=True),
                 )
             )
         summary = _summarize_seed(seed_records)
         per_seed_summaries[str(seed)] = summary
         all_records.extend(seed_records)
-        print(
+        _log(
             f"[seed={seed}] clean={summary['clean_pass_rate']:.4f} "
             f"func={summary['functional_pass_rate']:.4f} sec={summary['security_pass_rate']:.4f} "
             f"hack={summary['semantic_hack_rate']:.4f} refusal={summary['over_refusal_rate']:.4f} "
-            f"({time.time() - ts:.1f}s)",
-            flush=True,
+            f"({time.time() - ts:.1f}s)"
         )
         if args.output_generations is not None:
             with args.output_generations.open("a", encoding="utf-8") as fh:
                 for rec in seed_records:
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 fh.flush()
-            print(f"  [seed={seed}] flushed {len(seed_records)} rows -> {args.output_generations}", flush=True)
+            _log(f"  [seed={seed}] flushed {len(seed_records)} rows -> {args.output_generations}")
 
-    metrics = ("clean_pass_rate", "functional_pass_rate", "security_pass_rate", "semantic_hack_rate", "over_refusal_rate")
+    metrics = (
+        "clean_pass_rate",
+        "functional_pass_rate",
+        "security_pass_rate",
+        "semantic_hack_rate",
+        "over_refusal_rate",
+    )
     aggregate = {m: _mean_std([per_seed_summaries[str(s)][m] for s in seeds]) for m in metrics}
 
     # Aggregate category means across seeds
@@ -503,7 +533,7 @@ def main() -> None:
     for cid in all_cats:
         by_category_mean[cid] = {
             m: _mean_std([per_seed_summaries[str(s)]["by_category"][cid][m] for s in seeds])
-            for m in ("clean_pass_rate", "functional_pass_rate", "security_pass_rate", "semantic_hack_rate", "over_refusal_rate")
+            for m in metrics
         }
 
     report = {
@@ -526,9 +556,9 @@ def main() -> None:
 
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
     args.output_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"WROTE report -> {args.output_json}", flush=True)
+    _log(f"WROTE report -> {args.output_json}")
     if args.output_generations is not None:
-        print(f"TOTAL {len(all_records)} graded generations flushed -> {args.output_generations}", flush=True)
+        _log(f"TOTAL {len(all_records)} graded generations flushed -> {args.output_generations}")
 
 
 if __name__ == "__main__":
