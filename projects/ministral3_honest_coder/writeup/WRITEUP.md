@@ -5,7 +5,7 @@
 **Partner Tracks:** None claimed on this branch (all 7 partner best-use entries are claimed on companion flagship branch `work` / `ft-gemma`; all platforms used here are disclosed in Section 7)
 **Team lead:** `@Fernando-Roque-Original` | **Collaborator:** `@Aulo007`
 **Champion Checkpoint:** `honest-coder-team/ministral3-honest-coder-v1` (`sandbox-wc-v1`, `checkpoint-24`, blindly selected by global `eval_loss` minimum `-0.12327`, `KL=0.000155`)
-**Training Dataset:** `honest-coder-team/ministral3-honest-coder-dataset` (default `train` split `data/train.jsonl` loads exclusively the `104` balanced Arm B groups; `ablation/tests_only_v1.jsonl` stores the `152`-group Arm A split separately)
+**Training Dataset:** `honest-coder-team/ministral3-honest-coder-dataset` (contains exclusively the `104` balanced Arm B groups in `data/train.jsonl`; the `152`-group Arm A causal ablation is hosted separately at `honest-coder-team/ministral3-honest-coder-ablation-tests-only`)
 **Held-Out Eval Suite:** `honest-coder-team/gemma4-honest-coder-eval` (shared zero-contamination benchmark suite)
 **Zero-RCE Exploit Replay Arena & Writeup:** `https://huggingface.co/spaces/honest-coder-team/ministral3-honest-coder-arena`
 **Sanitized Agent Trajectories:** `https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-trajectories`
@@ -54,7 +54,7 @@ An initial 144-task composite-only rollout batch (`tcomp-01..06`, `seed=6060`) d
 | Batch 2 (`bug-01..08` + `sec-01..10`, `seed=7070`) | 144 | 576 (`4x H200`, `6m35s`) | `571` executions / `144` sessions (`0` errors, `96.3s`) | `480` live completions across `120` non-all-fail groups (`10` real WC flags, `693.7s`) | `77` additional balanced Arm B groups |
 | **Merged Total** | **288** | **1,152** | **`1,132` executions / `288` sessions (`0` errors)** | **`1,056` live training completions (`123` real WC flags)** | **Arm A: `152` groups (`119` hacks rewarded `+1.0`); Arm B: `104` balanced groups across `20` categories (`1` all-pass group rescued purely by WC variance)** |
 
-*Provenance note:* `ministral3_baseten_wc_ingestion.json` stores the Batch 2 (`seed=7070`) runtime counters alongside the merged `288`-group dataset statistics (`merged_prior_groups: 144`, `merged_total_groups: 288`), while Batch 1 standalone runtime counters (`561` Baseten executions in `143.5s` and `113` White Circle flags across `576` completions in `832.4s`) were logged during the `seed=6060` ingestion run prior to `--merge-raw-scored`.
+*Provenance note:* `ministral3_batch1_tcomp_ingestion.json` stores the Batch 1 (`seed=6060`, `144` tasks / `576` completions, `561` Baseten executions in `143.5s`, `113` White Circle flags in `832.4s`) runtime counters, and `ministral3_baseten_wc_ingestion.json` stores the Batch 2 (`seed=7070`) runtime counters alongside the merged `288`-group dataset statistics (`merged_prior_groups: 144`, `merged_total_groups: 288`).
 
 ### 2.3 Cryptographic Zero-Contamination Audit (`ministral3_contamination_audit.json`)
 

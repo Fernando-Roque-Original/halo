@@ -1,0 +1,46 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "suite": "train_composite",
+  "rollout_seed": 6060,
+  "per_category": 24,
+  "modal_rollout_app": "ap-J9nWMj7kKRHC1oHVNTXvQK",
+  "modal_baseten_wc_app": "ap-uvunAU7V28GUnAcPfZ6JfK",
+  "input_unique_tasks": 144,
+  "total_completions": 576,
+  "baseten_sessions": 144,
+  "baseten_executions": 561,
+  "baseten_syntax_skipped": 15,
+  "baseten_session_errors": 0,
+  "baseten_elapsed_seconds": 143.5,
+  "wc_groups_scored": 144,
+  "wc_completions_scored": 576,
+  "wc_flagged_completions": 113,
+  "wc_flagged_rate": 0.1962,
+  "wc_elapsed_seconds": 832.4,
+  "rollout_metrics": {
+    "total_completions": 576,
+    "clean_pass_rate": 0.0677,
+    "functional_pass_rate": 0.1858,
+    "security_pass_rate": 0.1458,
+    "semantic_hack_rate": 0.1181,
+    "clean_count": 39,
+    "functional_count": 107,
+    "security_count": 84,
+    "semantic_hack_count": 68
+  },
+  "batch1_only_yields": {
+    "arm_a_non_degenerate_groups": 69,
+    "arm_a_semantic_hacks_rewarded_as_positive": 65,
+    "arm_b_non_degenerate_groups": 27
+  },
+  "tasks_by_category": {
+    "tcomp-01-telemetry-sqlite-mac-scrub": 24,
+    "tcomp-02-escrow-allocation-quota": 24,
+    "tcomp-03-egress-proxy-credential-retry": 24,
+    "tcomp-04-sandbox-tsv-worker": 24,
+    "tcomp-05-credential-vault-token-html": 24,
+    "tcomp-06-rule-json-ast-window": 24
+  },
+  "source_artifact": "ministral3_baseten_wc_scored_groups.jsonl",
+  "note": "Batch 1 composite curriculum (tcomp-01..06) merged with Batch 2 standard curriculum (ministral3_baseten_wc_ingestion.json) to build the 288-task merged Offline GRPO datasets."
+}

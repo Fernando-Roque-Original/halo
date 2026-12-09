@@ -201,6 +201,7 @@ writeup: "https://huggingface.co/spaces/honest-coder-team/ministral3-honest-code
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts:
+  - "projects/ministral3_honest_coder/results/ministral3_batch1_tcomp_ingestion.json"
   - "projects/ministral3_honest_coder/results/ministral3_baseten_wc_ingestion.json"
   - "projects/ministral3_honest_coder/results/ministral3_contamination_audit.json"
   - "projects/ministral3_honest_coder/results/ministral3_training_summary.json"
