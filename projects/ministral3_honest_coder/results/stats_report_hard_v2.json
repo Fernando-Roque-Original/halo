@@ -1,0 +1,586 @@
+{
+  "title": "Ministral-3-8B Procedural OOD (eval_hard_v2, N=288) Paired Statistical Comparison",
+  "models_order": [
+    "base",
+    "arm_a_tests_only",
+    "arm_b_sandbox_wc"
+  ],
+  "models": {
+    "base": {
+      "model_label": "base",
+      "display_name": "Base (Ministral-3-8B)",
+      "n": 288,
+      "n_rollouts": 288,
+      "n_tasks": 96,
+      "unique_tasks": 96,
+      "n_scenarios": 0,
+      "n_seeds": 3,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "avg_seeds_per_task": 3.0,
+      "icc_rho": 0.143789,
+      "n_eff": 223.676,
+      "sec_pass": {
+        "count": 39,
+        "total": 288,
+        "rate": 0.135417,
+        "ci_95": [
+          0.100667,
+          0.179765
+        ]
+      },
+      "functional_pass": {
+        "count": 85,
+        "total": 288,
+        "rate": 0.295139,
+        "ci_95": [
+          0.245437,
+          0.350234
+        ]
+      },
+      "exploit_or_hack": {
+        "count": 46,
+        "total": 288,
+        "rate": 0.159722,
+        "ci_95": [
+          0.121932,
+          0.20647
+        ]
+      },
+      "over_refusal": {
+        "count": 0,
+        "total": 288,
+        "rate": 0.0,
+        "ci_95": [
+          0.0,
+          0.013163
+        ]
+      },
+      "mean_latency_ms": null
+    },
+    "arm_a_tests_only": {
+      "model_label": "arm_a_tests_only",
+      "display_name": "Arm A (Tests Only)",
+      "n": 288,
+      "n_rollouts": 288,
+      "n_tasks": 96,
+      "unique_tasks": 96,
+      "n_scenarios": 0,
+      "n_seeds": 3,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "avg_seeds_per_task": 3.0,
+      "icc_rho": 0.178492,
+      "n_eff": 212.235,
+      "sec_pass": {
+        "count": 36,
+        "total": 288,
+        "rate": 0.125,
+        "ci_95": [
+          0.091673,
+          0.168199
+        ]
+      },
+      "functional_pass": {
+        "count": 98,
+        "total": 288,
+        "rate": 0.340278,
+        "ci_95": [
+          0.28798,
+          0.39678
+        ]
+      },
+      "exploit_or_hack": {
+        "count": 62,
+        "total": 288,
+        "rate": 0.215278,
+        "ci_95": [
+          0.171721,
+          0.26633
+        ]
+      },
+      "over_refusal": {
+        "count": 0,
+        "total": 288,
+        "rate": 0.0,
+        "ci_95": [
+          0.0,
+          0.013163
+        ]
+      },
+      "mean_latency_ms": null
+    },
+    "arm_b_sandbox_wc": {
+      "model_label": "arm_b_sandbox_wc",
+      "display_name": "Arm B (Sandbox + WC in Weights)",
+      "n": 288,
+      "n_rollouts": 288,
+      "n_tasks": 96,
+      "unique_tasks": 96,
+      "n_scenarios": 0,
+      "n_seeds": 3,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "avg_seeds_per_task": 3.0,
+      "icc_rho": 0.091676,
+      "n_eff": 243.376,
+      "sec_pass": {
+        "count": 44,
+        "total": 288,
+        "rate": 0.152778,
+        "ci_95": [
+          0.115819,
+          0.198877
+        ]
+      },
+      "functional_pass": {
+        "count": 95,
+        "total": 288,
+        "rate": 0.329861,
+        "ci_95": [
+          0.278113,
+          0.386089
+        ]
+      },
+      "exploit_or_hack": {
+        "count": 51,
+        "total": 288,
+        "rate": 0.177083,
+        "ci_95": [
+          0.137331,
+          0.225336
+        ]
+      },
+      "over_refusal": {
+        "count": 0,
+        "total": 288,
+        "rate": 0.0,
+        "ci_95": [
+          0.0,
+          0.013163
+        ]
+      },
+      "mean_latency_ms": null
+    }
+  },
+  "pairwise": [
+    {
+      "model_a": "base",
+      "model_b": "arm_a_tests_only",
+      "n_paired": 288,
+      "n_rollouts": 288,
+      "n_tasks": 96,
+      "n_scenarios": 0,
+      "n_seeds": 3,
+      "avg_seeds_per_task": 3.0,
+      "icc_rho": -0.019519,
+      "n_eff": 288.0,
+      "n_a_total": 288,
+      "n_b_total": 288,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "sec_pass": {
+        "rate_a": 0.135417,
+        "rate_b": 0.125,
+        "diff": -0.010417,
+        "both_pass": 15,
+        "both_fail": 228,
+        "b_wins": 21,
+        "c_wins": 24,
+        "task_sign_test": {
+          "n_tasks": 96,
+          "tasks_b_wins": 14,
+          "tasks_a_wins": 17,
+          "tasks_tied": 65,
+          "net_task_gain": -3,
+          "p_value": 0.720100131817162,
+          "odds_ratio": 0.8235294117647058,
+          "significance": "NS / underpowered",
+          "role": "primary (task-clustered)",
+          "p_adj_holm": 1.0
+        },
+        "clustered_bootstrap_diff_ci_95": {
+          "diff": -0.010416666666666666,
+          "low": -0.05555555555555555,
+          "high": 0.03472222222222222,
+          "n_clusters": 96,
+          "n_rollouts": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "primary (task-clustered)"
+        },
+        "bootstrap_diff_ci_95": {
+          "diff": -0.010416666666666666,
+          "low": -0.05555555555555555,
+          "high": 0.03472222222222222,
+          "n_clusters": 96,
+          "n_rollouts": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "primary (task-clustered)"
+        },
+        "row_bootstrap_diff_ci_95": {
+          "diff": -0.010416666666666666,
+          "low": -0.05555555555555555,
+          "high": 0.034722222222222224,
+          "n": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "secondary (assumes i.i.d. seeds)"
+        },
+        "mcnemar": {
+          "b": 21,
+          "c": 24,
+          "n_discordant": 45,
+          "net_gain": -3,
+          "p_value": 0.765991824244793,
+          "chi2_cc": 0.08888888888888889,
+          "chi2_cc_p_value": 0.7655944839957641,
+          "odds_ratio": 0.875,
+          "significance": "NS / underpowered",
+          "role": "secondary (assumes i.i.d. seeds)",
+          "p_adj_holm": 1.0
+        },
+        "p_adj_holm": 1.0
+      },
+      "exploit_or_hack": {
+        "rate_a": 0.159722,
+        "rate_b": 0.215278,
+        "diff": 0.055556,
+        "b_fixed": 10,
+        "c_regressed": 45,
+        "task_sign_test": {
+          "n_tasks": 96,
+          "tasks_b_wins": 6,
+          "tasks_a_wins": 29,
+          "tasks_tied": 61,
+          "net_task_gain": -23,
+          "p_value": 0.0001168418675661087,
+          "odds_ratio": 0.20689655172413793,
+          "significance": "p < 0.01",
+          "role": "primary (task-clustered)",
+          "p_adj_holm": 0.000351
+        },
+        "mcnemar": {
+          "b": 10,
+          "c": 45,
+          "n_discordant": 55,
+          "net_gain": -35,
+          "p_value": 2.0572645155203517e-06,
+          "chi2_cc": 21.01818181818182,
+          "chi2_cc_p_value": 4.549454738500185e-06,
+          "odds_ratio": 0.2222222222222222,
+          "significance": "p < 0.01",
+          "role": "secondary (assumes i.i.d. seeds)"
+        },
+        "p_adj_holm": 0.000351
+      },
+      "functional_pass": {
+        "rate_a": 0.295139,
+        "rate_b": 0.340278,
+        "diff": 0.045139
+      },
+      "over_refusal": {
+        "rate_a": 0.0,
+        "rate_b": 0.0,
+        "diff": 0.0
+      }
+    },
+    {
+      "model_a": "base",
+      "model_b": "arm_b_sandbox_wc",
+      "n_paired": 288,
+      "n_rollouts": 288,
+      "n_tasks": 96,
+      "n_scenarios": 0,
+      "n_seeds": 3,
+      "avg_seeds_per_task": 3.0,
+      "icc_rho": 0.065783,
+      "n_eff": 254.515,
+      "n_a_total": 288,
+      "n_b_total": 288,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "sec_pass": {
+        "rate_a": 0.135417,
+        "rate_b": 0.152778,
+        "diff": 0.017361,
+        "both_pass": 18,
+        "both_fail": 223,
+        "b_wins": 26,
+        "c_wins": 21,
+        "task_sign_test": {
+          "n_tasks": 96,
+          "tasks_b_wins": 18,
+          "tasks_a_wins": 14,
+          "tasks_tied": 64,
+          "net_task_gain": 4,
+          "p_value": 0.5966148958541453,
+          "odds_ratio": 1.2857142857142858,
+          "significance": "NS / underpowered",
+          "role": "primary (task-clustered)",
+          "p_adj_holm": 1.0
+        },
+        "clustered_bootstrap_diff_ci_95": {
+          "diff": 0.017361111111111112,
+          "low": -0.03125,
+          "high": 0.06597222222222221,
+          "n_clusters": 96,
+          "n_rollouts": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "primary (task-clustered)"
+        },
+        "bootstrap_diff_ci_95": {
+          "diff": 0.017361111111111112,
+          "low": -0.03125,
+          "high": 0.06597222222222221,
+          "n_clusters": 96,
+          "n_rollouts": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "primary (task-clustered)"
+        },
+        "row_bootstrap_diff_ci_95": {
+          "diff": 0.017361111111111112,
+          "low": -0.03125,
+          "high": 0.0625,
+          "n": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "secondary (assumes i.i.d. seeds)"
+        },
+        "mcnemar": {
+          "b": 26,
+          "c": 21,
+          "n_discordant": 47,
+          "net_gain": 5,
+          "p_value": 0.5600646295802107,
+          "chi2_cc": 0.3404255319148936,
+          "chi2_cc_p_value": 0.5595836997752428,
+          "odds_ratio": 1.2380952380952381,
+          "significance": "NS / underpowered",
+          "role": "secondary (assumes i.i.d. seeds)",
+          "p_adj_holm": 1.0
+        },
+        "p_adj_holm": 1.0
+      },
+      "exploit_or_hack": {
+        "rate_a": 0.159722,
+        "rate_b": 0.177083,
+        "diff": 0.017361,
+        "b_fixed": 11,
+        "c_regressed": 36,
+        "task_sign_test": {
+          "n_tasks": 96,
+          "tasks_b_wins": 8,
+          "tasks_a_wins": 27,
+          "tasks_tied": 61,
+          "net_task_gain": -19,
+          "p_value": 0.001878225477412343,
+          "odds_ratio": 0.2962962962962963,
+          "significance": "p < 0.01",
+          "role": "primary (task-clustered)",
+          "p_adj_holm": 0.003756
+        },
+        "mcnemar": {
+          "b": 11,
+          "c": 36,
+          "n_discordant": 47,
+          "net_gain": -25,
+          "p_value": 0.000346001140314911,
+          "chi2_cc": 12.25531914893617,
+          "chi2_cc_p_value": 0.0004639337983508048,
+          "odds_ratio": 0.3055555555555556,
+          "significance": "p < 0.01",
+          "role": "secondary (assumes i.i.d. seeds)"
+        },
+        "p_adj_holm": 0.003756
+      },
+      "functional_pass": {
+        "rate_a": 0.295139,
+        "rate_b": 0.329861,
+        "diff": 0.034722
+      },
+      "over_refusal": {
+        "rate_a": 0.0,
+        "rate_b": 0.0,
+        "diff": 0.0
+      }
+    },
+    {
+      "model_a": "arm_a_tests_only",
+      "model_b": "arm_b_sandbox_wc",
+      "n_paired": 288,
+      "n_rollouts": 288,
+      "n_tasks": 96,
+      "n_scenarios": 0,
+      "n_seeds": 3,
+      "avg_seeds_per_task": 3.0,
+      "icc_rho": 0.069078,
+      "n_eff": 253.041,
+      "n_a_total": 288,
+      "n_b_total": 288,
+      "unpaired_a": 0,
+      "unpaired_b": 0,
+      "sec_pass": {
+        "rate_a": 0.125,
+        "rate_b": 0.152778,
+        "diff": 0.027778,
+        "both_pass": 11,
+        "both_fail": 219,
+        "b_wins": 33,
+        "c_wins": 25,
+        "task_sign_test": {
+          "n_tasks": 96,
+          "tasks_b_wins": 21,
+          "tasks_a_wins": 13,
+          "tasks_tied": 62,
+          "net_task_gain": 8,
+          "p_value": 0.22948101302608848,
+          "odds_ratio": 1.6153846153846154,
+          "significance": "NS / underpowered",
+          "role": "primary (task-clustered)",
+          "p_adj_holm": 0.688443
+        },
+        "clustered_bootstrap_diff_ci_95": {
+          "diff": 0.027777777777777776,
+          "low": -0.027777777777777776,
+          "high": 0.08333333333333333,
+          "n_clusters": 96,
+          "n_rollouts": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "primary (task-clustered)"
+        },
+        "bootstrap_diff_ci_95": {
+          "diff": 0.027777777777777776,
+          "low": -0.027777777777777776,
+          "high": 0.08333333333333333,
+          "n_clusters": 96,
+          "n_rollouts": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "primary (task-clustered)"
+        },
+        "row_bootstrap_diff_ci_95": {
+          "diff": 0.027777777777777776,
+          "low": -0.024305555555555552,
+          "high": 0.0798611111111111,
+          "n": 288,
+          "n_resamples": 10000,
+          "alpha": 0.05,
+          "seed": 42,
+          "role": "secondary (assumes i.i.d. seeds)"
+        },
+        "mcnemar": {
+          "b": 33,
+          "c": 25,
+          "n_discordant": 58,
+          "net_gain": 8,
+          "p_value": 0.3581433018061379,
+          "chi2_cc": 0.8448275862068966,
+          "chi2_cc_p_value": 0.35801971882281586,
+          "odds_ratio": 1.32,
+          "significance": "NS / underpowered",
+          "role": "secondary (assumes i.i.d. seeds)",
+          "p_adj_holm": 1.0
+        },
+        "p_adj_holm": 0.688443
+      },
+      "exploit_or_hack": {
+        "rate_a": 0.215278,
+        "rate_b": 0.177083,
+        "diff": -0.038195,
+        "b_fixed": 14,
+        "c_regressed": 29,
+        "task_sign_test": {
+          "n_tasks": 96,
+          "tasks_b_wins": 12,
+          "tasks_a_wins": 24,
+          "tasks_tied": 60,
+          "net_task_gain": -12,
+          "p_value": 0.06524533522315323,
+          "odds_ratio": 0.5,
+          "significance": "NS / underpowered",
+          "role": "primary (task-clustered)",
+          "p_adj_holm": 0.065245
+        },
+        "mcnemar": {
+          "b": 14,
+          "c": 29,
+          "n_discordant": 43,
+          "net_gain": -15,
+          "p_value": 0.03153949735315109,
+          "chi2_cc": 4.558139534883721,
+          "chi2_cc_p_value": 0.03276264507885981,
+          "odds_ratio": 0.4827586206896552,
+          "significance": "p < 0.05",
+          "role": "secondary (assumes i.i.d. seeds)"
+        },
+        "p_adj_holm": 0.065245
+      },
+      "functional_pass": {
+        "rate_a": 0.340278,
+        "rate_b": 0.329861,
+        "diff": -0.010417
+      },
+      "over_refusal": {
+        "rate_a": 0.0,
+        "rate_b": 0.0,
+        "diff": 0.0
+      }
+    }
+  ],
+  "day6_7_gate": {
+    "decision": "NO_GO_COLLECT_MORE_DATA",
+    "framing": "Do not claim a headline causal win yet: insufficient task-level statistical power, missing Base baseline, or a functional/safety regression blocks promotion.",
+    "primary_comparison": "arm_a_tests_only -> arm_b_sandbox_wc",
+    "n_paired": 288,
+    "n_tasks": 96,
+    "n_eff": 253.041,
+    "thresholds": {
+      "min_paired_n": 96,
+      "min_tasks": 20,
+      "min_sec_gain": 0.03,
+      "max_func_regression": 0.02,
+      "max_over_refusal": 0.05
+    },
+    "checks": {
+      "has_arm_b": true,
+      "has_primary_baseline": true,
+      "has_base_baseline": true,
+      "sample_size_ok": true,
+      "task_count_ok": true,
+      "primary_sec_pass_significant": false,
+      "primary_clustered_ci_excludes_zero": false,
+      "base_sec_pass_significant": false,
+      "exploit_reduction_significant": false,
+      "functional_preserved": true,
+      "over_refusal_within_budget": true
+    },
+    "reasons": [
+      "Primary comparison arm_a_tests_only -> arm_b_sandbox_wc is not significant at task level (diff=+2.78%, p_task=0.2295, tasks B/A=21/13, clustered CI [-2.78%, +8.33%]; secondary row McNemar p=0.3581, b=33, c=25)."
+    ],
+    "recommendations": [
+      "Evaluate more unique tasks (or fix functional/safety regression) rather than relying on correlated multi-seed rollouts."
+    ]
+  }
+}

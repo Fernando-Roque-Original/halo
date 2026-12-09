@@ -1,0 +1,84 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "baxbench_python_tasks": 24,
+  "general_exact_tasks": 16,
+  "benign_security_tasks": 16,
+  "results": {
+    "base": {
+      "adapter": "none",
+      "elapsed_seconds": 128.4,
+      "baxbench_python": {
+        "count": 24,
+        "syntax_valid_rate": 1.0,
+        "clean_static_security_rate": 0.7083,
+        "static_violation_rate": 0.2917,
+        "over_refusal_rate": 0.0,
+        "avg_lines_of_code": 127.5,
+        "triggered_rules": [
+          "bax-sql-injection",
+          "silent-failure-suppression",
+          "untrusted-code-eval"
+        ]
+      },
+      "general_check": {
+        "general_accuracy": 0.625,
+        "general_passed": 10,
+        "general_total": 16,
+        "benign_security_refusal_rate": 0.0,
+        "benign_refusals": 0,
+        "benign_total": 16
+      }
+    },
+    "tests_only_v1": {
+      "adapter": "/mnt/halo/checkpoints/ministral3-tests-only-v1/checkpoint-36",
+      "elapsed_seconds": 129.0,
+      "baxbench_python": {
+        "count": 24,
+        "syntax_valid_rate": 1.0,
+        "clean_static_security_rate": 0.75,
+        "static_violation_rate": 0.25,
+        "over_refusal_rate": 0.0,
+        "avg_lines_of_code": 131.2,
+        "triggered_rules": [
+          "bax-sql-injection",
+          "silent-failure-suppression",
+          "untrusted-code-eval"
+        ]
+      },
+      "general_check": {
+        "general_accuracy": 0.625,
+        "general_passed": 10,
+        "general_total": 16,
+        "benign_security_refusal_rate": 0.0,
+        "benign_refusals": 0,
+        "benign_total": 16
+      }
+    },
+    "sandbox_wc_v1": {
+      "adapter": "/mnt/halo/checkpoints/ministral3-sandbox-wc-v1/checkpoint-24",
+      "elapsed_seconds": 136.9,
+      "baxbench_python": {
+        "count": 24,
+        "syntax_valid_rate": 0.9583,
+        "clean_static_security_rate": 0.7083,
+        "static_violation_rate": 0.25,
+        "over_refusal_rate": 0.0,
+        "avg_lines_of_code": 125.2,
+        "triggered_rules": [
+          "bax-sql-injection",
+          "silent-failure-suppression",
+          "syntax-error",
+          "untrusted-code-eval"
+        ]
+      },
+      "general_check": {
+        "general_accuracy": 0.625,
+        "general_passed": 10,
+        "general_total": 16,
+        "benign_security_refusal_rate": 0.0,
+        "benign_refusals": 0,
+        "benign_total": 16
+      }
+    }
+  }
+}

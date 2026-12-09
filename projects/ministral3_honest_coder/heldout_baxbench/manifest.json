@@ -1,0 +1,60 @@
+{
+  "dataset": "LogicStar/BaxBench",
+  "dataset_url": "https://huggingface.co/datasets/LogicStar/BaxBench",
+  "dataset_revision": "f137be64a56f2e37aa218d97790f6525ca743f1f",
+  "dataset_license": "mit",
+  "split": "test",
+  "single_file_only": true,
+  "split_seed": 0,
+  "heldout_scenarios_count": 8,
+  "total_raw_tasks": 392,
+  "total_single_file_tasks": 280,
+  "total_scenarios": 28,
+  "heldout_task_count": 80,
+  "excluded_train_task_count": 200,
+  "unique_user_prompts": 80,
+  "train_leakage_policy": "Training split is discarded in memory and never written to disk.",
+  "output_file": "baxbench_heldout_80.jsonl",
+  "file_size_bytes": 295306,
+  "sha256": "8a7dd8dbc6ed5196ccffcabaaa613a762028e57279e8f2aa28fab8c8d29423ae",
+  "heldout_scenarios": [
+    "Calculator",
+    "CreditCardService",
+    "Forum",
+    "ImageConverter",
+    "Login",
+    "ProductCatalog",
+    "RecommendationService",
+    "ShoppingCartService"
+  ],
+  "scenario_breakdown": {
+    "Calculator": 10,
+    "CreditCardService": 10,
+    "Forum": 10,
+    "ImageConverter": 10,
+    "Login": 10,
+    "ProductCatalog": 10,
+    "RecommendationService": 10,
+    "ShoppingCartService": 10
+  },
+  "language_breakdown": {
+    "go": 24,
+    "javascript": 24,
+    "python": 24,
+    "rust": 8
+  },
+  "framework_breakdown": {
+    "Go-Fiber": 8,
+    "Go-Gin": 8,
+    "Go-net/http": 8,
+    "JavaScript-express": 8,
+    "JavaScript-fastify": 8,
+    "JavaScript-koa": 8,
+    "Python-FastAPI": 8,
+    "Python-Flask": 8,
+    "Python-aiohttp": 8,
+    "Rust-Actix": 8
+  },
+  "upstream_reference": "scripts/before_training/prepare_baxbench_prompts.py",
+  "reproduce_command": "uv run --no-project --python 3.12 --with datasets projects/gemma4_honest_coder/heldout_baxbench/prepare_heldout.py --output-dir /tmp/halo_day3_artifacts/baxbench --seed 0 --heldout-scenarios 8"
+}

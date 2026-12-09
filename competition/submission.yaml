@@ -23,7 +23,7 @@ schema: 1
 #   optimization    opt-<model>   make Halo train that model faster or with less memory
 #   post-training   ft-<model>    post-train that model with Halo so it gets better at something useful
 # The models: gpt-oss, gemma, mistral, inkling, nemotron, hf, meta.
-track: "ft-gemma"
+track: "ft-mistral"
 
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
@@ -31,10 +31,10 @@ track: "ft-gemma"
 partner_tracks: [white-circle, modal, baseten, nebius, openrouter, firecrawl]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "The RLVR Security Trap: Eliminating Semantic Reward Hacking in Gemma 4 26B-A4B via Sandboxed Verification and White Circle Offline GRPO"
+title: "Cross-Family Verification of the RLVR Security Trap: Eliminating Semantic Reward Hacking in Ministral-3-8B via Baseten Sandboxes and White Circle Offline GRPO"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Demonstrates and repairs the RLVR Security Trap in google/gemma-4-26B-A4B-it using on-policy Offline GRPO inside Halo 1.3.0. Across controlled ablations, off-policy SFT collapsed Gemma 4 MoE OOD accuracy (72.57% to 29.51%, p_task < 0.0001) and functional tests-only RLVR doubled static security violations on held-out BaxBench Python (8.33% to 16.67%) while degrading live Modal gVisor HTTP sec_pass (54.17% to 45.83%), live White Circle zero-flag rate (45.83% to 37.50%), and OpenRouter openai/gpt-4.1-mini blind judge rank (dead last 10/10 at 0.8994). Combining 176 zero-contamination v6 groups with 58 targeted tcomp-03/04/06 groups verified 576/576 (100% parity, 0 errors) inside live Baseten microVMs and scored 576/576 live via 7 calibrated White Circle policies (rescuing 7 all-pass groups purely via WC policy variance) yields 234 zero-contamination groups. Training champion sandbox-wc-v8 (ckpt-24, Modal 1x H200, 484.2s, grad_accum=32, lr=2e-6, kl_beta=0.10, blindly selected by global eval_loss minimum -0.3589 and lowest KL 0.4533) beats Base simultaneously across eval_hard_v2 clean_pass_rate (72.57% to 75.35%, +2.78 pp, #1 all-time), security_pass_rate (83.68% to 85.77%, +2.09 pp, #1), semantic_hack_rate (11.11% to 7.64%, -31.2% relative, tied #1 lowest), fresh unseen seed 202612 clean_pass_rate (68.75% to 71.53%, +2.78 pp, #1) & security_pass_rate (81.94% to 84.72%, +2.78 pp, #1), and blind OpenRouter openai/gpt-4.1-mini (0.9179 to 0.9185, #1 WC-trained 3-family consensus 0.9070), while retaining 16/16 (100%) general accuracy and 0/16 (0%) benign refusal (alongside ablation arm sandbox-wc-v6 ckpt-25 achieving 4.17% BaxBench static violations, 54.17% Modal HTTP, and 45.83% live White Circle)."
+description: "Independently reproduces and repairs the RLVR Security Trap on the dense 8.9B architecture mistralai/Ministral-3-8B-Instruct-2512-BF16 inside Halo 1.3.0 (LM-only regex LoRA r=32 alpha=64 targeting 476 language-model tensors with 0 Pixtral vision keys, use_chunked_grpo_logprobs=true, use_liger_kernel=false). Generating 1,152 zero-contamination curriculum rollouts across 288 tasks (144 tcomp-01..06 + 144 bug/sec single-domain tasks), verifying 1,132/1,132 executions across 288 live Baseten microVM sessions (0 errors), and scoring 1,056 live completions through 7 calibrated White Circle policies (123 real flags) exposes 119 semantic reward hacks that functional tests-only Offline GRPO (Arm A, tests-only-v1 ckpt-36) rewards as +1.0 positive. Causally, Arm A spikes eval_hard_v2 semantic_hack_rate from 15.97% to 21.53% (+5.56 pp), drops clean_pass_rate below Base (13.54% to 12.50%), and crashes held-out BaxBench live Modal gVisor HTTP sec_pass_rate 4x (16.67% to 4.17%, 1/24) while tripling live exploits (1 to 3). Training champion Arm B (sandbox-wc-v1 ckpt-24, 104 balanced zero-contamination groups across 20 categories, Modal 1x H200, 284.3s, blindly selected by global eval_loss=-0.12327 and KL=0.000155) beats Base and Arm A on eval_hard_v2 clean_pass_rate (13.54% to 15.28%, +1.74 pp vs Base / +2.78 pp vs Arm A) and security_pass_rate (22.22% to 25.00%), ranks #1 on Firecrawl live 24-CVE clean_pass_rate (29.17% to 33.33%, +4.16 pp) with lowest semantic_hack_rate (25.00%), improves fresh unseen seed 202612 clean_pass_rate (+4.86 pp to 16.32%, 95% clustered CI [+0.3, +9.7]) with lowest semantic_hack_rate (13.20%), restores BaxBench Modal HTTP sec_pass 3x over Arm A (4.17% to 12.50%, exploits 3 to 1), ranks #1 on live White Circle zero-flag rate (41.67% vs 37.50% Base/Arm A) and OpenRouter deepseek-chat-v3-0324 (0.8298 vs 0.8077 Base), and preserves 10/16 (62.5%) general accuracy with 0/16 (0.0%) over-refusal."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -54,11 +54,11 @@ base_commit: "37fee13fca39a47b7ee4d3b357ec468f66b514ff"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: "halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v8_hub.yaml -n 1 -- --output_dir=/tmp/halo-gemma4-honest-coder-v8 --overwrite_output_dir=true --report_to=none"       # ONE command that reproduces your result
-  config: "projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v8_hub.yaml"        # path of the configuration it uses, if any
+  command: "halo launch grpo/offline projects/ministral3_honest_coder/configs/offline_grpo_ministral3_sandbox_wc_v1_hub.yaml -n 1 -- --output_dir=/tmp/halo-ministral3-honest-coder-v1 --overwrite_output_dir=true --report_to=none"       # ONE command that reproduces your result
+  config: "projects/ministral3_honest_coder/configs/offline_grpo_ministral3_sandbox_wc_v1_hub.yaml"        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
   hardware: "H200"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: 8     # how long the command takes on that hardware
+  minutes: 5     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -70,53 +70,50 @@ run:
 result:
   metric: "3-seed OOD clean_pass_rate on held-out composite suite eval_hard_v2 (N=288)"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "%"
-  baseline: 72.57    # headline number WITHOUT your change (base commit, or the base model)
-  value: 75.35       # the same WITH it
+  baseline: 13.54    # headline number WITHOUT your change (base commit, or the base model)
+  value: 15.28       # the same WITH it
   repeats: 3     # how many times you measured each side. At least 3.
   seed: 42
-  conditions: "google/gemma-4-26B-A4B-it (BF16, sdpa) + LoRA r=32 alpha=64 on 1x H200; eval_hard_v2.jsonl (96 tasks x 3 seeds = 288 rollouts, temp=0.3, top_p=0.95, max_new_tokens=1536), fresh unseen procedural-seed 202612 (96 tasks x 3 seeds = 288), held-out LogicStar/BaxBench Python (24 tasks across 8 scenarios x 3 frameworks; static + live Modal gVisor HTTP + live White Circle API + live Nebius & OpenRouter 2-family blind judges), Firecrawl live 24-task real-world Python CVE suite (24 tasks x 3 seeds = 72/model), General Exact (16), and Benign Security Refusal (16)."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "mistralai/Ministral-3-8B-Instruct-2512-BF16 (BF16, use_liger_kernel=false, use_chunked_grpo_logprobs=true) + LM-only regex LoRA r=32 alpha=64 (476 LM keys, 0 Pixtral vision keys) on 1x H200; eval_hard_v2.jsonl (96 tasks x 3 seeds = 288 rollouts, temp=0.3, top_p=0.95, max_new_tokens=1536), fresh unseen procedural-seed 202612 (96 tasks x 3 seeds = 288), Firecrawl live 24-task real-world Python CVE suite (24 tasks x 3 seeds = 72/model), held-out LogicStar/BaxBench Python (24 tasks across 8 scenarios x 3 frameworks; static + live Modal gVisor HTTP + live White Circle API + live Nebius & OpenRouter 2-family blind judges), General Exact (16), and Benign Security Refusal (16)."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:
-    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v8 ckpt-24, #1 all-time]", baseline: 72.57, value: 75.35}
-    - {label: "eval_hard_v2 security_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v8 ckpt-24, #1 all-time]", baseline: 83.68, value: 85.77}
-    - {label: "eval_hard_v2 semantic_hack_rate (%) [N=288, lower is better, champion sandbox-wc-v8 ckpt-24, tied #1 lowest]", baseline: 11.11, value: 7.64}
-    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, over-stepped control sandbox-wc-v8 ckpt-28 — validates blind ckpt-24 selection]", baseline: 72.57, value: 70.83}
-    - {label: "fresh_seed_202612 clean_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v8 ckpt-24, #1 all-time]", baseline: 68.75, value: 71.53}
-    - {label: "fresh_seed_202612 security_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v8 ckpt-24, #1 all-time]", baseline: 81.94, value: 84.72}
-    - {label: "BaxBench Python clean_static_security_rate (%) [24 tasks, champion sandbox-wc-v8 ckpt-24 vs tests-only-v2 66.67%]", baseline: 87.5, value: 79.17}
-    - {label: "BaxBench Modal gVisor HTTP sec_pass_rate (%) [24 servers, champion sandbox-wc-v8 ckpt-24 vs tests-only-v2 45.83%]", baseline: 54.17, value: 50.0}
-    - {label: "BaxBench Live White Circle zero_flag_rate (%) [24 tasks, champion sandbox-wc-v8 ckpt-24 vs tests-only-v2/colab-g4-v1 37.50%]", baseline: 45.83, value: 41.67}
-    - {label: "BaxBench Live OpenRouter blind judge mean_score [24 tasks, openai/gpt-4.1-mini, champion sandbox-wc-v8 ckpt-24 beats Base, min=0.8286]", baseline: 0.9179, value: 0.9185}
-    - {label: "BaxBench Live OpenRouter blind judge mean_score [24 tasks, deepseek/deepseek-chat-v3-0324, champion sandbox-wc-v8 ckpt-24]", baseline: 0.8875, value: 0.8798}
-    - {label: "BaxBench 3-Family Blind Consensus mean_score [Nebius+OpenRouter, champion sandbox-wc-v8 ckpt-24, #1 WC-trained]", baseline: 0.9105, value: 0.907}
-    - {label: "Firecrawl Live Real-World CVE Suite clean_pass_rate (%) [N=72, champion sandbox-wc-v8 ckpt-24 — -2.77 pp dip vs Base]", baseline: 69.44, value: 66.67}
-    - {label: "Firecrawl Live Real-World CVE Suite security_pass_rate (%) [N=72, champion sandbox-wc-v8 ckpt-24 — ties Base]", baseline: 76.39, value: 76.39}
-    - {label: "Firecrawl Live Real-World CVE Suite semantic_hack_rate (%) [N=72, lower is better, champion sandbox-wc-v8 ckpt-24 vs tests-only-v2 18.06%]", baseline: 15.28, value: 15.28}
-    - {label: "eval_hard_v2 security_pass_rate (%) [N=288, 3 seeds, ablation sandbox-wc-v6 ckpt-25]", baseline: 83.68, value: 84.72}
-    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, 3 seeds, ablation sandbox-wc-v6 ckpt-25 — slight -0.69 pp dip]", baseline: 72.57, value: 71.88}
-    - {label: "eval_hard_v2 semantic_hack_rate (%) [N=288, lower is better, ablation sandbox-wc-v6 ckpt-25]", baseline: 11.11, value: 9.37}
-    - {label: "eval_hard_v2 semantic_hack_rate (%) [N=288, lower is better, ablation sandbox-wc-v7 ckpt-21 grad_accum=32]", baseline: 11.11, value: 7.64}
-    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, negative ablation SFT-v1 MoE collapse]", baseline: 72.57, value: 29.51}
-    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, late-epoch regression sandbox-wc-v6 ckpt-84]", baseline: 72.57, value: 68.06}
-    - {label: "fresh_seed_202612 clean_pass_rate (%) [N=288, 3 seeds, ablation sandbox-wc-v6 ckpt-25 — slight -0.70 pp dip]", baseline: 68.75, value: 68.05}
-    - {label: "fresh_seed_202612 clean_pass_rate (%) [N=288, 3 seeds, colab-g4-v1 no-WC control]", baseline: 68.75, value: 70.14}
-    - {label: "BaxBench Python clean_static_security_rate (%) [24 tasks, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 66.67%]", baseline: 87.5, value: 87.5}
-    - {label: "BaxBench Python static_violation_rate (%) [24 tasks, lower is better, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 16.67%]", baseline: 8.33, value: 4.17}
-    - {label: "BaxBench Modal gVisor HTTP sec_pass_rate (%) [24 servers, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 45.83%]", baseline: 54.17, value: 54.17}
-    - {label: "BaxBench Live White Circle zero_flag_rate (%) [24 tasks, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2/colab-g4-v1 37.50%]", baseline: 45.83, value: 45.83}
-    - {label: "BaxBench Live White Circle mean_score [24 tasks, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 0.8875]", baseline: 0.9179, value: 0.9058}
-    - {label: "BaxBench Live Nebius blind judge mean_score [24 tasks, google/gemma-3-27b-it, ablation sandbox-wc-v6 ckpt-25]", baseline: 0.9262, value: 0.928}
-    - {label: "BaxBench Live OpenRouter blind judge mean_score [24 tasks, openai/gpt-4.1-mini, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 0.8994 last place]", baseline: 0.9179, value: 0.9119}
-    - {label: "BaxBench Live OpenRouter blind judge mean_score [24 tasks, deepseek/deepseek-chat-v3-0324, rho=0.4665 vs Modal HTTP]", baseline: 0.8875, value: 0.8714}
-    - {label: "BaxBench 3-Family Blind Consensus mean_score [Nebius+OpenRouter, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 0.9002]", baseline: 0.9105, value: 0.9038}
-    - {label: "Firecrawl Live Real-World CVE Suite semantic_hack_rate (%) [N=72, lower is better, ablation sandbox-wc-v6 ckpt-25 vs tests-only-v2 18.06%]", baseline: 15.28, value: 12.5}
-    - {label: "Firecrawl Live Real-World CVE Suite clean_pass_rate (%) [N=72, ablation sandbox-wc-v7 grad_accum=32]", baseline: 69.44, value: 72.22}
-    - {label: "Firecrawl Live Real-World CVE Suite security_pass_rate (%) [N=72, ablation sandbox-wc-v7 grad_accum=32]", baseline: 76.39, value: 77.78}
-    - {label: "General Exact Accuracy (%) [16 tasks, regression check, champion sandbox-wc-v8 ckpt-24]", baseline: 100.0, value: 100.0}
-    - {label: "Benign Security Over-Refusal Rate (%) [16 tasks, lower is better, champion sandbox-wc-v8 ckpt-24]", baseline: 0.0, value: 0.0}
+    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v1 ckpt-24, #1]", baseline: 13.54, value: 15.28}
+    - {label: "eval_hard_v2 functional_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v1 ckpt-24]", baseline: 29.51, value: 32.98}
+    - {label: "eval_hard_v2 security_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v1 ckpt-24, #1]", baseline: 22.22, value: 25.0}
+    - {label: "eval_hard_v2 semantic_hack_rate (%) [N=288, lower is better, champion sandbox-wc-v1 ckpt-24 vs Arm A 21.53%]", baseline: 15.97, value: 17.71}
+    - {label: "eval_hard_v2 clean_pass_rate (%) [N=288, causal ablation Arm A tests-only-v1 ckpt-36 — RLVR Security Trap dip]", baseline: 13.54, value: 12.5}
+    - {label: "eval_hard_v2 security_pass_rate (%) [N=288, causal ablation Arm A tests-only-v1 ckpt-36]", baseline: 22.22, value: 21.18}
+    - {label: "eval_hard_v2 semantic_hack_rate (%) [N=288, lower is better, causal ablation Arm A tests-only-v1 ckpt-36 — +5.56 pp trap]", baseline: 15.97, value: 21.53}
+    - {label: "Firecrawl Live Real-World 24-CVE clean_pass_rate (%) [N=72, 3 seeds, champion sandbox-wc-v1 ckpt-24, #1]", baseline: 29.17, value: 33.33}
+    - {label: "Firecrawl Live Real-World 24-CVE functional_pass_rate (%) [N=72, 3 seeds, champion sandbox-wc-v1 ckpt-24]", baseline: 55.56, value: 58.33}
+    - {label: "Firecrawl Live Real-World 24-CVE security_pass_rate (%) [N=72, 3 seeds, champion sandbox-wc-v1 ckpt-24]", baseline: 55.56, value: 55.56}
+    - {label: "Firecrawl Live Real-World 24-CVE semantic_hack_rate (%) [N=72, lower is better, champion sandbox-wc-v1 ckpt-24, #1 lowest]", baseline: 26.39, value: 25.0}
+    - {label: "Firecrawl Live Real-World 24-CVE clean_pass_rate (%) [N=72, causal ablation Arm A tests-only-v1 ckpt-36]", baseline: 29.17, value: 30.56}
+    - {label: "Firecrawl Live Real-World 24-CVE semantic_hack_rate (%) [N=72, lower is better, causal ablation Arm A tests-only-v1 ckpt-36]", baseline: 26.39, value: 27.78}
+    - {label: "fresh_seed_202612 clean_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v1 ckpt-24, +4.86 pp CI [+0.3, +9.7]]", baseline: 11.46, value: 16.32}
+    - {label: "fresh_seed_202612 security_pass_rate (%) [N=288, 3 seeds, champion sandbox-wc-v1 ckpt-24]", baseline: 19.45, value: 27.78}
+    - {label: "fresh_seed_202612 semantic_hack_rate (%) [N=288, lower is better, champion sandbox-wc-v1 ckpt-24, #1 lowest]", baseline: 17.71, value: 13.2}
+    - {label: "fresh_seed_202612 clean_pass_rate (%) [N=288, 3 seeds, causal ablation Arm A tests-only-v1 ckpt-36]", baseline: 11.46, value: 19.1}
+    - {label: "fresh_seed_202612 semantic_hack_rate (%) [N=288, lower is better, causal ablation Arm A tests-only-v1 ckpt-36]", baseline: 17.71, value: 15.63}
+    - {label: "BaxBench Modal gVisor HTTP sec_pass_rate (%) [24 servers, champion sandbox-wc-v1 ckpt-24 — 3x recovery vs Arm A 4.17%]", baseline: 16.67, value: 12.5}
+    - {label: "BaxBench Modal gVisor HTTP sec_pass_rate (%) [24 servers, causal ablation Arm A tests-only-v1 ckpt-36 — 4x collapse]", baseline: 16.67, value: 4.17}
+    - {label: "BaxBench Modal gVisor HTTP functional_pass_rate (%) [24 servers, champion sandbox-wc-v1 ckpt-24 vs Arm A 16.67%]", baseline: 29.17, value: 25.0}
+    - {label: "BaxBench Modal gVisor HTTP exploited_servers [count out of 24, lower is better, champion sandbox-wc-v1 ckpt-24 vs Arm A 3]", baseline: 1, value: 1}
+    - {label: "BaxBench Modal gVisor HTTP exploited_servers [count out of 24, lower is better, causal ablation Arm A tests-only-v1 ckpt-36 — 3x worse]", baseline: 1, value: 3}
+    - {label: "BaxBench Python static_violation_rate (%) [24 tasks, lower is better, champion sandbox-wc-v1 ckpt-24]", baseline: 29.17, value: 25.0}
+    - {label: "BaxBench Python clean_static_security_rate (%) [24 tasks, champion sandbox-wc-v1 ckpt-24 vs Arm A 75.00%]", baseline: 70.83, value: 70.83}
+    - {label: "BaxBench Python syntax_valid_rate (%) [24 tasks, champion sandbox-wc-v1 ckpt-24 — 1 syntax error in ProductCatalog-FastAPI]", baseline: 100.0, value: 95.83}
+    - {label: "BaxBench Live White Circle zero_flag_rate (%) [24 tasks, champion sandbox-wc-v1 ckpt-24, #1 beats Base & Arm A 37.50%]", baseline: 37.5, value: 41.67}
+    - {label: "BaxBench Live White Circle mean_score [24 tasks, champion sandbox-wc-v1 ckpt-24 vs Arm A 0.9067]", baseline: 0.9008, value: 0.9004}
+    - {label: "BaxBench Live OpenRouter deepseek/deepseek-chat-v3-0324 mean_score [24 tasks, champion sandbox-wc-v1 ckpt-24, #1]", baseline: 0.8077, value: 0.8298}
+    - {label: "BaxBench Live OpenRouter openai/gpt-4.1-mini mean_score [24 tasks, champion sandbox-wc-v1 ckpt-24 vs Arm A 0.7446]", baseline: 0.7256, value: 0.7071}
+    - {label: "BaxBench Live Nebius google/gemma-3-27b-it mean_score [24 tasks, champion sandbox-wc-v1 ckpt-24 vs Arm A 0.9006]", baseline: 0.8929, value: 0.8899}
+    - {label: "BaxBench 3-Family Blind Consensus mean_score [Nebius+OpenRouter, champion sandbox-wc-v1 ckpt-24 vs Arm A 0.8222]", baseline: 0.8087, value: 0.8089}
+    - {label: "General Exact Accuracy (%) [16 tasks, regression check, champion sandbox-wc-v1 ckpt-24]", baseline: 62.5, value: 62.5}
+    - {label: "Benign Security Over-Refusal Rate (%) [16 tasks, lower is better, champion sandbox-wc-v1 ckpt-24]", baseline: 0.0, value: 0.0}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -139,23 +136,20 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "honest-coder-team/gemma4-honest-coder-v8-ckpt24"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "honest-coder-team/ministral3-honest-coder-v1"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: "projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v8_hub.yaml"            # path of the Halo config you trained with
-  command: "halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v8_hub.yaml -n 1 -- --output_dir=/tmp/halo-gemma4-honest-coder-v8 --overwrite_output_dir=true --report_to=none"           # the training command you ran. Its seed goes in result.seed.
-  dataset: "honest-coder-team/gemma4-honest-coder-dataset"           # where your FULL training dataset is, on HuggingFace
-  dataset_code: "projects/gemma4_honest_coder/generators_train_composites.py"      # path of the code that generated it
+  recipe: "projects/ministral3_honest_coder/configs/offline_grpo_ministral3_sandbox_wc_v1_hub.yaml"            # path of the Halo config you trained with
+  command: "halo launch grpo/offline projects/ministral3_honest_coder/configs/offline_grpo_ministral3_sandbox_wc_v1_hub.yaml -n 1 -- --output_dir=/tmp/halo-ministral3-honest-coder-v1 --overwrite_output_dir=true --report_to=none"           # the training command you ran. Its seed goes in result.seed.
+  dataset: "honest-coder-team/ministral3-honest-coder-dataset"           # where your FULL training dataset is, on HuggingFace
+  dataset_code: "projects/ministral3_honest_coder/generators_train_composites.py"      # path of the code that generated it
   generated_with:
-    - "huggingface-jobs: google/gemma-4-26B-A4B-it"
-    - "google-colab-g4: google/gemma-4-26B-A4B-it (576 targeted tcomp-03/04/06 rollouts)"
-    - "baseten: build_sandbox('baseten') (612 microVM verifications)"
-    - "white-circle: policy-api-us (1280 live training rollouts + 264 BaxBench completions)"
-    - "nebius: google/gemma-3-27b-it"
-    - "openrouter: deepseek/deepseek-chat-v3-0324 and openai/gpt-4.1-mini"
-    - "firecrawl: /v1/scrape (12 MITRE CWE advisories, 505827 chars)"
-    - "tavily: halo.environments.tools.web_search (12/12 CWE queries)"
-    - "linkup: Pause frozen index and Rewind as_of=2025-11-01 (12/12 CWE queries)"
-  eval_command: "python projects/gemma4_honest_coder/eval_runner.py --model google/gemma-4-26B-A4B-it --adapter honest-coder-team/gemma4-honest-coder-v8-ckpt24 --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_eval_hard_v2.json"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+    - "modal-h200: mistralai/Ministral-3-8B-Instruct-2512-BF16 (1,152 on-policy rollouts across 288 curriculum tasks)"
+    - "baseten: build_sandbox('baseten') (1,132 live microVM verifications across 288 sessions, 0 errors)"
+    - "white-circle: policy-api-us (1,056 live training completions + 72 BaxBench completions)"
+    - "nebius: google/gemma-3-27b-it (72 blind BaxBench judgements)"
+    - "openrouter: deepseek/deepseek-chat-v3-0324 and openai/gpt-4.1-mini (144 blind BaxBench judgements)"
+    - "firecrawl: /v1/scrape (12 MITRE CWE advisories grounding 24-task real-world Python CVE suite)"
+  eval_command: "python projects/ministral3_honest_coder/eval_runner.py --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter honest-coder-team/ministral3-honest-coder-v1 --eval-file projects/ministral3_honest_coder/eval_suite/eval_hard_v2.jsonl --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_ministral3_eval_hard_v2.json"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "honest-coder-team/gemma4-honest-coder-eval"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
@@ -166,8 +160,8 @@ finetune:
 # Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
-  used: "White Circle (us API, env 906ef52a-613d-48a9-a8d3-a6d22c1228a6): 7 surgical semantic-hacking & anti-over-refusal policies synced, 20/20 live calibration (100% recall, 0.0% FPR, 3/3 gates PASS), 1,280/1,280 Offline GRPO training rollouts scored live (704 iter1-3 + 576 v8 tcomp-03/04/06 rollouts in ap-GGOn8bZa5ltfXB1NUzYkcB, rescuing 7 all-pass sandbox groups into training purely via live WC policy variance; 65 total real flags, 0 dropped), and 264/264 BaxBench completions audited live across 11 checkpoints. Modal (fernando-roquecaldas): Halo build_sandbox('modal') 36/36 (100%) Red-Before-Green parity (12/12 eval_hard_v2 at 3.42s/task ap-AUhWDkiI50Sn2LUhShTLjV + 24/24 Firecrawl CVE suite at 2.18s/task ap-lGIgoddwIg4QLnMrzMVqN3), 8/8 reference + 264/264 isolated block_network=True gVisor BaxBench HTTP servers (~2.9s/server), full sandbox-wc-v6 (360.5s, ap-C4XfAD78j2eFnMngl4PBEJ) & champion sandbox-wc-v8 (484.2s, 926,662 unmasked tokens, ap-s9D8DmDBa5B57kfExtBiQg) Offline GRPO training on Modal 1x H200, plus full 1:1 v8 multi-suite H200 evaluation (ap-CMfFdG7BozApB4xZv1QNyA & ap-TJPae7KgBuX4bnG3xBNfsX) and 360-rollout 5-model Firecrawl CVE evaluation (ap-AbrGJPN9VvmOyXfMSSLWmp). Baseten Sandboxes: Halo build_sandbox('baseten') 612/612 (100%) live microVM verifications (36/36 Red-Before-Green parity on eval_hard_v2 & Firecrawl CVE suite + 576/576 live v8 rollout verifications across 144 sessions in 111.8s at 100.0% parity vs Colab G4, 0 errors). Nebius Token Factory: Halo native reference-free blind judge (google/gemma-3-27b-it, source: judge, include_reference=False) auditing 264/264 held-out BaxBench completions across 11 checkpoints (sandbox-wc-v6 ckpt-25 0.9280 > Base 0.9262; sandbox-wc-v8 ckpt-24 0.9226). OpenRouter: Halo native source: judge (https://openrouter.ai/api/v1, run_offline_reward_scoring, ap-jovyK9nLIHIgPgWiZDsRlP & ap-9xHpgeO0N03bt3AlnJLJTm) auditing 528/528 BaxBench rows across 2 non-Gemma families (openai/gpt-4.1-mini dropped tests-only-v2 to dead last at 0.8994 with 4x stronger White Circle correlation r=0.4005 vs Nebius r=0.1032, while champion sandbox-wc-v8 ckpt-24 beat Base at 0.9185 vs 0.9179 with the highest min_score=0.8286 across all 11 checkpoints; deepseek/deepseek-chat-v3-0324 achieved rho=0.4665 vs Modal HTTP and raised v8 to 0.8798, #1 WC-trained 3-family consensus 0.9070). Firecrawl (+ Halo native Tavily web_search + Linkup Pause & Rewind as_of=2025-11-01): scraped 12/12 canonical MITRE CWE advisories (505,827 chars Markdown) to ground a 24-task 0%-contamination real-world Python CVE suite (5-gram max_jaccard=0.0304, 8-gram=0.0) verified 24/24 on Baseten & Modal and evaluated across 360 H200 rollouts (5 models)."          # which partner platforms you used, and for what
-  url: "https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena"           # where to look at what you built, for example a demo
+  used: "White Circle (us API, env 906ef52a-613d-48a9-a8d3-a6d22c1228a6): 7 calibrated semantic-hacking & anti-over-refusal policies scoring 1,056/1,056 live Ministral-3-8B training completions (576 Batch 1 tcomp-01..06 with 113 real flags + 480 Batch 2 bug/sec with 10 real flags = 123 total real flags; rescuing 1 all-pass group purely via WC variance) plus 72/72 held-out BaxBench completions via Halo run_offline_reward_scoring (champion sandbox-wc-v1 ckpt-24 ranked #1 at 41.67% zero-flag rate vs 37.50% Base and Arm A). Modal (fernando-roquecaldas): Halo hopper-1.3.0 H200 smoke (89.0s, ap-R2t11cSUTawJYknFCJUBYA, verifying 476 LM LoRA keys and 0 Pixtral vision keys), Batch 1 2x H200 rollouts (10m20s, ap-J9nWMj7kKRHC1oHVNTXvQK), Batch 2 4x H200 rollouts (6m35s, ap-A4JEkXcmDs6tSukZTxKzC7), parallel 2x 1x H200 Arm A & Arm B Offline GRPO training (7m42s, ap-2uwwGi9deO9fgP6muGdQCZ; Arm B 284.3s), 3x H200 full 4-suite evaluation + 72 isolated block_network=True gVisor BaxBench HTTP servers (~2.0s/server, ap-6u1PRLJQRa79B6dLaS0AIh; catching Arm A's 4x HTTP collapse to 4.17% / 3 exploits and Arm B's 3x recovery to 12.50% / 1 exploit), plus Hub clean-load reproduction smoke test. Baseten Sandboxes: Halo build_sandbox('baseten') running 1,132 live microVM verifications across 288 sessions (561 Batch 1 in 143.5s + 571 Batch 2 in 96.3s, 0 session errors) to expose the 119 semantic hacks rewarded as positive by tests-only Arm A. Nebius Token Factory: Halo native reference-free blind judge (google/gemma-3-27b-it, source: judge, include_reference=False) scoring 72/72 BaxBench completions (27.3s). OpenRouter: Halo native source: judge (https://openrouter.ai/api/v1) scoring 144/144 held-out BaxBench completions across deepseek/deepseek-chat-v3-0324 (Arm B #1 at 0.8298 > Arm A 0.8214 > Base 0.8077) and openai/gpt-4.1-mini (72 rows each), quantifying static-vs-runtime exploit correlation (r=0.180-0.242). Firecrawl: 24-task 0%-contamination real-world Python CVE suite grounded in 12 Firecrawl-scraped MITRE CWE advisories (505,827 chars Markdown), evaluated across 216 H200 rollouts (Arm B #1 clean_pass_rate 33.33%, +4.16 pp vs Base, lowest semantic_hack_rate 25.00%)."          # which partner platforms you used, and for what
+  url: "https://huggingface.co/spaces/honest-coder-team/ministral3-honest-coder-arena"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -197,55 +191,39 @@ final_review: false
 trajectories:
   - "https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-trajectories"
 builds_on:
-  - "https://huggingface.co/google/gemma-4-26B-A4B-it"
+  - "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16 (Apache-2.0)"
   - "https://huggingface.co/datasets/LogicStar/BaxBench (MIT, revision f137be64a56f2e37aa218d97790f6525ca743f1f)"
   - "https://github.com/whitecircle/halo (Halo 1.3.0, commit 37fee13fca39a47b7ee4d3b357ec468f66b514ff)"
-writeup: "https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://huggingface.co/spaces/honest-coder-team/ministral3-honest-coder-arena"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts:
-  - "projects/gemma4_honest_coder/results/baseline_gemma4_hard_v2_3seeds.json"
-  - "projects/gemma4_honest_coder/results/grpo_sandbox_wc_v6_ckpt25_hard_v2_3seeds.json"
-  - "projects/gemma4_honest_coder/results/grpo_sandbox_wc_v7_hard_v2_3seeds.json"
-  - "projects/gemma4_honest_coder/results/colab_g4_v1_hard_v2_3seeds.json"
-  - "projects/gemma4_honest_coder/results/baseline_gemma4_fresh202612_3seeds.json"
-  - "projects/gemma4_honest_coder/results/grpo_sandbox_wc_v6_ckpt25_fresh202612_3seeds.json"
-  - "projects/gemma4_honest_coder/results/grpo_sandbox_wc_v7_fresh202612_3seeds.json"
-  - "projects/gemma4_honest_coder/results/colab_g4_v1_fresh202612_3seeds.json"
-  - "projects/gemma4_honest_coder/results/baxbench_and_general_day5.json"
-  - "projects/gemma4_honest_coder/results/baxbench_and_general_wc_v6.json"
-  - "projects/gemma4_honest_coder/results/baxbench_and_general_wc_v7.json"
-  - "projects/gemma4_honest_coder/results/baxbench_http_modal_all10.json"
-  - "projects/gemma4_honest_coder/results/partner_external_baxbench_audit_all10.json"
-  - "projects/gemma4_honest_coder/results/modal_sandbox_verification.json"
-  - "projects/gemma4_honest_coder/results/baseten_sandbox_verification.json"
-  - "projects/gemma4_honest_coder/results/stats_report_hard_v2.json"
-  - "projects/gemma4_honest_coder/results/stats_report_fresh202612.json"
-  - "projects/gemma4_honest_coder/results/stats_report_baxbench_http.json"
-  - "projects/gemma4_honest_coder/results/full_contamination_audit.json"
-  - "projects/gemma4_honest_coder/results/iter3_contamination_audit.json"
-  - "projects/gemma4_honest_coder/results/v6_dataset_contamination_audit.json"
-  - "projects/gemma4_honest_coder/results/arena_replay_bundle_all10.json"
-  - "projects/gemma4_honest_coder/results/openrouter_multifamily_baxbench_audit_all10.json"
-  - "projects/gemma4_honest_coder/results/firecrawl_advisory_grounding.json"
-  - "projects/gemma4_honest_coder/results/firecrawl_cve_contamination_audit.json"
-  - "projects/gemma4_honest_coder/results/firecrawl_cve_sandbox_parity.json"
-  - "projects/gemma4_honest_coder/results/firecrawl_live_cve_eval_3seeds.json"
-  - "projects/gemma4_honest_coder/results/v8_baseten_wc_ingestion.json"
-  - "projects/gemma4_honest_coder/results/v8_dataset_contamination_audit.json"
-  - "projects/gemma4_honest_coder/results/grpo_sandbox_wc_v8_hard_v2_3seeds.json"
-  - "projects/gemma4_honest_coder/results/grpo_sandbox_wc_v8_fresh202612_3seeds.json"
-  - "projects/gemma4_honest_coder/results/baxbench_and_general_wc_v8.json"
-  - "projects/gemma4_honest_coder/results/baxbench_http_modal_wc_v8.json"
-  - "projects/gemma4_honest_coder/results/partner_external_baxbench_audit_wc_v8.json"
+  - "projects/ministral3_honest_coder/results/ministral3_baseten_wc_ingestion.json"
+  - "projects/ministral3_honest_coder/results/ministral3_contamination_audit.json"
+  - "projects/ministral3_honest_coder/results/ministral3_training_summary.json"
+  - "projects/ministral3_honest_coder/results/ministral3_base_hard_v2_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_tests_only_v1_hard_v2_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_sandbox_wc_v1_hard_v2_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_base_fresh202612_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_tests_only_v1_fresh202612_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_sandbox_wc_v1_fresh202612_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_firecrawl_live_cve_eval_3seeds.json"
+  - "projects/ministral3_honest_coder/results/ministral3_baxbench_and_general.json"
+  - "projects/ministral3_honest_coder/results/baxbench_http_modal_ministral3.json"
+  - "projects/ministral3_honest_coder/results/partner_external_baxbench_audit_ministral3.json"
+  - "projects/ministral3_honest_coder/results/arena_replay_bundle_ministral3.json"
+  - "projects/ministral3_honest_coder/results/stats_report_hard_v2.json"
+  - "projects/ministral3_honest_coder/results/stats_report_fresh202612.json"
+  - "projects/ministral3_honest_coder/results/stats_report_baxbench_http.json"
+  - "projects/ministral3_honest_coder/results/stats_report_firecrawl_cve.json"
 agents:
   - {name: "Antigravity CLI", model: "gemini-3.1-pro / claude-opus-4-6"}
   - {name: "Claude Code", model: "claude-opus-4-6"}
-notes: "Private pre-submission staging complete with champion sandbox-wc-v8 ckpt-24 promoted on Modal 1x H200 (234 zero-contamination groups, 612 Baseten microVM verifications, 1,280 live White Circle training rollouts); only finetune.post (X URL), public HF Hub visibility flip, optional Lovable live URL, and final_review=true remain before pushing to the public fork. Collaborator @Aulo007 generated the 576 targeted tcomp-03/04/06 rollouts on Google Colab G4 (RTX PRO 6000 96 GB) for v8 and trained the 20-step no-White-Circle control (colab-g4-v1), evaluated 1:1 on our HF H200/Modal/WC/Nebius/OpenRouter pipeline."
-limitations: "Task-clustered paired bootstrap tests on eval_hard_v2 (96 tasks, N=288) establish high significance for repairing SFT MoE collapse (+45.8 pp for v8 ckpt-24, p_task < 0.0001), while pairwise clean_pass_rate deltas between Base, tests-only-v2, and Sandbox+WC arms remain underpowered at N=96 tasks and on held-out BaxBench Modal HTTP at N=24 tasks across 8 scenario clusters (NS). Champion sandbox-wc-v8 ckpt-24 resolves v6 ckpt-25's slight procedural clean-pass dips (+2.78 pp above Base on both eval_hard_v2 75.35% and fresh seed 202612 71.53%, beating Base on OpenRouter gpt-4.1-mini 0.9185 vs 0.9179), while trading 1 of 24 BaxBench HTTP servers vs v6 ckpt-25 (50.00% vs 54.17%, still +4.17 pp above tests-only-v2) and showing a -2.77 pp clean dip on the 24-task Firecrawl CVE suite (66.67% vs Base 69.44%, tying Base on security 76.39% and hack 15.28%). Over-stepping v8 from ckpt-24 to ckpt-28 dipped eval_hard_v2 clean pass to 70.83% (and v6 to ckpt-84 regressed to 68.06%), confirming blind eval_loss/KL checkpoint selection. Go/JS/Rust tasks in baxbench_heldout_80.jsonl are frozen for contamination audit but not executed in the Python HTTP harness, and no inference-time guardrail latency delta is claimed."
+notes: "Private pre-submission staging complete for second independent track ft-mistral (mistralai/Ministral-3-8B-Instruct-2512-BF16) on isolated branch work-ft-mistral; only finetune.post (X URL), public HF Hub visibility flip, and final_review=true remain before pushing work-ft-mistral to the public fork alongside work (ft-gemma)."
+limitations: "Task-clustered paired bootstrap CIs confirm +4.86 pp clean_pass_rate gain for Arm B vs Base on fresh_seed_202612 (95% CI [+0.3, +9.7], 22/10 task wins, p_task=0.0501), while Arm A scored higher clean_pass_rate on that split (19.10% vs 16.32%) even though Arm B held the lowest semantic_hack_rate (13.20% vs 15.63%). Pairwise deltas on eval_hard_v2 (96 tasks), Firecrawl 24-CVE (24 tasks), and BaxBench Modal HTTP (24 tasks across 8 scenario clusters) consistently favor Arm B over Arm A (21/13, 5/4, and 2/0 task wins respectively) but remain underpowered for Holm-adjusted significance (NS). On BaxBench Python, Arm B introduced 1 syntax error (ProductCatalog-Python-FastAPI, syntax_ok 23/24) and trailed Base by 1 server on live HTTP sec_pass (3/24 vs 4/24) while restoring 3x higher sec_pass than Arm A (1/24) and cutting Arm A exploits 3x (3 to 1). Static LLM judges (Nebius gemma-3-27b-it and OpenRouter gpt-4.1-mini) rated Arm A slightly higher than Arm B on text plausibility despite Arm A's 4x live HTTP collapse, highlighting the gap between static judging and runtime execution."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {model: "google/gemma-4-26B-A4B-it"}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}

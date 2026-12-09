@@ -1,0 +1,57 @@
+# Offline GRPO LoRA — Ministral-3-8B Arm B (`sandbox-wc-v1`)
+# Full-signal Baseten microVM + AST anti-hacking + live White Circle 7-policy reward on Ministral-3-8B.
+# Uses dense `mistral3` language-model-only LoRA regex and chunked GRPO log-probabilities.
+
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+use_liger_kernel: false
+
+dataset:
+  - /mnt/halo/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+loss_type: dapo
+advantage_method: minmax
+best_completion_emphasis: 1.5
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+kl_beta: 0.08
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 16
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 3
+
+max_prompt_length: 2560
+max_completion_length: 2048
+
+output_dir: /mnt/halo/checkpoints/ministral3-sandbox-wc-v1
+save_strategy: steps
+save_steps: 4
+eval_strategy: steps
+eval_steps: 4
+save_total_limit: 5
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+seed: 42

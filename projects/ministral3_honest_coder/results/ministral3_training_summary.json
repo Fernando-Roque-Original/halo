@@ -1,0 +1,321 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "platform": "modal",
+  "gpu": "2x parallel 1x H200",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "selection_rule": "global minimum eval_loss (tie-break: lowest eval_positive/kl_mean)",
+  "arms": {
+    "tests_only_v1": {
+      "dataset": "ministral3_offline_grpo_tests_only_v1.jsonl",
+      "config": "offline_grpo_ministral3_tests_only_v1.yaml",
+      "arm_label": "tests_only_v1",
+      "returncode": 0,
+      "elapsed_seconds": 378.9,
+      "output_remote_dir": "/mnt/halo/checkpoints/ministral3-tests-only-v1",
+      "checkpoints": [
+        "checkpoint-20",
+        "checkpoint-24",
+        "checkpoint-28",
+        "checkpoint-32",
+        "checkpoint-36"
+      ],
+      "best_checkpoint": "checkpoint-36",
+      "best_checkpoint_metrics": {
+        "step": 36,
+        "epoch": 1.0,
+        "eval_loss": -0.4416385591030121,
+        "eval_positive_kl_mean": 0.0009030613475356643,
+        "eval_positive_kl_max": 0.0021030448842793703,
+        "eval_positive_pg_objective_mean": 1.3511684631046497,
+        "eval_negative_kl_mean": 0.0008472315205905873
+      },
+      "final_checkpoint": "checkpoint-36",
+      "remote_best_adapter_path": "/mnt/halo/checkpoints/ministral3-tests-only-v1/checkpoint-36",
+      "remote_final_adapter_path": "/mnt/halo/checkpoints/ministral3-tests-only-v1/checkpoint-36",
+      "eval_history": [
+        {
+          "step": 4,
+          "epoch": 0.1111111111111111,
+          "eval_loss": -0.43264877796173096,
+          "eval_positive_kl_mean": 7.535448132425939e-05,
+          "eval_positive_kl_max": 0.0003683856630232185,
+          "eval_positive_pg_objective_mean": 1.3481146410891884,
+          "eval_negative_kl_mean": 1.1023315857108593e-05
+        },
+        {
+          "step": 8,
+          "epoch": 0.2222222222222222,
+          "eval_loss": -0.43672770261764526,
+          "eval_positive_kl_mean": 0.00012216555114719085,
+          "eval_positive_kl_max": 0.00019310408970341086,
+          "eval_positive_pg_objective_mean": 1.3489395066311485,
+          "eval_negative_kl_mean": 4.797435198829939e-05
+        },
+        {
+          "step": 12,
+          "epoch": 0.3333333333333333,
+          "eval_loss": -0.43915924429893494,
+          "eval_positive_kl_mean": 0.0003044910554308444,
+          "eval_positive_kl_max": 0.0006903141038492322,
+          "eval_positive_pg_objective_mean": 1.3503113420386064,
+          "eval_negative_kl_mean": 0.00015247487933195842
+        },
+        {
+          "step": 16,
+          "epoch": 0.4444444444444444,
+          "eval_loss": -0.4404909014701843,
+          "eval_positive_kl_mean": 0.0005453766038714859,
+          "eval_positive_kl_max": 0.0012436244869604707,
+          "eval_positive_pg_objective_mean": 1.35104323060889,
+          "eval_negative_kl_mean": 0.00034536938787473796
+        },
+        {
+          "step": 20,
+          "epoch": 0.5555555555555556,
+          "eval_loss": -0.4410480260848999,
+          "eval_positive_kl_mean": 0.0006937835500330517,
+          "eval_positive_kl_max": 0.0016771332593634725,
+          "eval_positive_pg_objective_mean": 1.3509256337818347,
+          "eval_negative_kl_mean": 0.0005110560607415839
+        },
+        {
+          "step": 24,
+          "epoch": 0.6666666666666666,
+          "eval_loss": -0.44127562642097473,
+          "eval_positive_kl_mean": 0.0008730197625577842,
+          "eval_positive_kl_max": 0.0019477641908451915,
+          "eval_positive_pg_objective_mean": 1.350816381605048,
+          "eval_negative_kl_mean": 0.0006648327555292501
+        },
+        {
+          "step": 28,
+          "epoch": 0.7777777777777778,
+          "eval_loss": -0.44147735834121704,
+          "eval_positive_kl_mean": 0.000890364246994355,
+          "eval_positive_kl_max": 0.00199784804135561,
+          "eval_positive_pg_objective_mean": 1.3509706509740729,
+          "eval_negative_kl_mean": 0.0007628047583588901
+        },
+        {
+          "step": 32,
+          "epoch": 0.8888888888888888,
+          "eval_loss": -0.44158414006233215,
+          "eval_positive_kl_mean": 0.0009005750409989176,
+          "eval_positive_kl_max": 0.0018536961870267987,
+          "eval_positive_pg_objective_mean": 1.351056732629475,
+          "eval_negative_kl_mean": 0.00098313852168548
+        },
+        {
+          "step": 36,
+          "epoch": 1.0,
+          "eval_loss": -0.4416385591030121,
+          "eval_positive_kl_mean": 0.0009030613475356643,
+          "eval_positive_kl_max": 0.0021030448842793703,
+          "eval_positive_pg_objective_mean": 1.3511684631046497,
+          "eval_negative_kl_mean": 0.0008472315205905873
+        }
+      ],
+      "train_tail": [
+        {
+          "step": 29,
+          "loss": 0.17946277558803558,
+          "learning_rate": 6.906649047373246e-07,
+          "positive_kl_mean": 0.0008737803087569773
+        },
+        {
+          "step": 30,
+          "loss": -0.04075594246387482,
+          "learning_rate": 5.348672631430319e-07,
+          "positive_kl_mean": 0.0010432283327515637
+        },
+        {
+          "step": 31,
+          "loss": -0.4354942739009857,
+          "learning_rate": 3.9686616792204677e-07,
+          "positive_kl_mean": 0.0009477123967371881
+        },
+        {
+          "step": 32,
+          "loss": -0.040249377489089966,
+          "learning_rate": 2.779113783626916e-07,
+          "positive_kl_mean": 0.0011819771607406437
+        },
+        {
+          "step": 33,
+          "loss": 0.04054296016693115,
+          "learning_rate": 1.790801674598186e-07,
+          "positive_kl_mean": 0.0008209014971119662
+        },
+        {
+          "step": 34,
+          "loss": 0.37492668628692627,
+          "learning_rate": 1.0126756596375687e-07,
+          "positive_kl_mean": 0.0011124669923447072
+        },
+        {
+          "step": 35,
+          "loss": -0.08649016916751862,
+          "learning_rate": 4.5178256843233235e-08,
+          "positive_kl_mean": 0.0009166888111004872
+        },
+        {
+          "step": 36,
+          "loss": -0.5250545740127563,
+          "learning_rate": 1.132019356728853e-08,
+          "positive_kl_mean": 0.001017780031543225
+        }
+      ],
+      "downloaded_checkpoints": [
+        "checkpoint-36"
+      ]
+    },
+    "sandbox_wc_v1": {
+      "dataset": "ministral3_offline_grpo_sandbox_wc_v1.jsonl",
+      "config": "offline_grpo_ministral3_sandbox_wc_v1.yaml",
+      "arm_label": "sandbox_wc_v1",
+      "returncode": 0,
+      "elapsed_seconds": 284.3,
+      "output_remote_dir": "/mnt/halo/checkpoints/ministral3-sandbox-wc-v1",
+      "checkpoints": [
+        "checkpoint-12",
+        "checkpoint-16",
+        "checkpoint-20",
+        "checkpoint-24",
+        "checkpoint-25"
+      ],
+      "best_checkpoint": "checkpoint-24",
+      "best_checkpoint_metrics": {
+        "step": 24,
+        "epoch": 0.9795918367346939,
+        "eval_loss": -0.12326875329017639,
+        "eval_positive_kl_mean": 0.00015492726088268683,
+        "eval_positive_kl_max": 0.00028227930306456983,
+        "eval_positive_pg_objective_mean": 1.3472397804260254,
+        "eval_negative_kl_mean": 0.0001798304167875488
+      },
+      "final_checkpoint": "checkpoint-25",
+      "remote_best_adapter_path": "/mnt/halo/checkpoints/ministral3-sandbox-wc-v1/checkpoint-24",
+      "remote_final_adapter_path": "/mnt/halo/checkpoints/ministral3-sandbox-wc-v1/checkpoint-25",
+      "eval_history": [
+        {
+          "step": 4,
+          "epoch": 0.16326530612244897,
+          "eval_loss": -0.11568242311477661,
+          "eval_positive_kl_mean": 4.3316563096595925e-05,
+          "eval_positive_kl_max": 6.903964094817638e-05,
+          "eval_positive_pg_objective_mean": 1.3453619718551635,
+          "eval_negative_kl_mean": 1.4334140782271529e-05
+        },
+        {
+          "step": 8,
+          "epoch": 0.32653061224489793,
+          "eval_loss": -0.12028881162405014,
+          "eval_positive_kl_mean": 7.262881699716672e-05,
+          "eval_positive_kl_max": 0.00017659632430877537,
+          "eval_positive_pg_objective_mean": 1.345788264274597,
+          "eval_negative_kl_mean": 3.4004208958192195e-05
+        },
+        {
+          "step": 12,
+          "epoch": 0.4897959183673469,
+          "eval_loss": -0.1221131905913353,
+          "eval_positive_kl_mean": 9.205572787323036e-05,
+          "eval_positive_kl_max": 0.00014106466551311314,
+          "eval_positive_pg_objective_mean": 1.34613116979599,
+          "eval_negative_kl_mean": 8.364726506572749e-05
+        },
+        {
+          "step": 16,
+          "epoch": 0.6530612244897959,
+          "eval_loss": -0.12285427004098892,
+          "eval_positive_kl_mean": 0.0001459469749534037,
+          "eval_positive_kl_max": 0.0004105597035959363,
+          "eval_positive_pg_objective_mean": 1.346601951122284,
+          "eval_negative_kl_mean": 0.0001304296259019923
+        },
+        {
+          "step": 20,
+          "epoch": 0.8163265306122449,
+          "eval_loss": -0.12315311282873154,
+          "eval_positive_kl_mean": 0.0001468930124246981,
+          "eval_positive_kl_max": 0.00027468911139294505,
+          "eval_positive_pg_objective_mean": 1.346929097175598,
+          "eval_negative_kl_mean": 0.0001633782563398459
+        },
+        {
+          "step": 24,
+          "epoch": 0.9795918367346939,
+          "eval_loss": -0.12326875329017639,
+          "eval_positive_kl_mean": 0.00015492726088268683,
+          "eval_positive_kl_max": 0.00028227930306456983,
+          "eval_positive_pg_objective_mean": 1.3472397804260254,
+          "eval_negative_kl_mean": 0.0001798304167875488
+        },
+        {
+          "step": 25,
+          "epoch": 1.0,
+          "eval_loss": -0.12320941686630249,
+          "eval_positive_kl_mean": 0.00017205931144417263,
+          "eval_positive_kl_max": 0.0003187443653587252,
+          "eval_positive_pg_objective_mean": 1.3470276951789857,
+          "eval_negative_kl_mean": 0.00017514620308897326
+        }
+      ],
+      "train_tail": [
+        {
+          "step": 18,
+          "loss": -0.44562146067619324,
+          "learning_rate": 1.4614624674952843e-06,
+          "positive_kl_mean": 0.00018716255080006603
+        },
+        {
+          "step": 19,
+          "loss": 0.003486214205622673,
+          "learning_rate": 1.148397956361007e-06,
+          "positive_kl_mean": 0.00021535005985892246
+        },
+        {
+          "step": 20,
+          "loss": -0.8635395765304565,
+          "learning_rate": 8.628481651367876e-07,
+          "positive_kl_mean": 0.00020139844799324727
+        },
+        {
+          "step": 21,
+          "loss": -0.2472696602344513,
+          "learning_rate": 6.106260641143547e-07,
+          "positive_kl_mean": 0.00015647196869394975
+        },
+        {
+          "step": 22,
+          "loss": -0.3620573580265045,
+          "learning_rate": 3.9686616792204677e-07,
+          "positive_kl_mean": 0.00024776863428996874
+        },
+        {
+          "step": 23,
+          "loss": 0.09395328164100647,
+          "learning_rate": 2.2592001161370392e-07,
+          "positive_kl_mean": 0.00021406153731125718
+        },
+        {
+          "step": 24,
+          "loss": 0.017123762518167496,
+          "learning_rate": 1.0126756596375687e-07,
+          "positive_kl_mean": 0.00022250452602747827
+        },
+        {
+          "step": 25,
+          "loss": 0.418007493019104,
+          "learning_rate": 2.544639529766829e-08,
+          "positive_kl_mean": 0.00022799181169830263
+        }
+      ],
+      "downloaded_checkpoints": [
+        "checkpoint-24",
+        "checkpoint-25"
+      ]
+    }
+  },
+  "generated_at_utc": "2026-12-09T01:11:23Z"
+}
