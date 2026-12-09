@@ -303,7 +303,7 @@ uv run --no-project --python 3.12 --with gradio \
 
 | Asset | Source / Author | License / Terms | How Used |
 |---|---|---|---|
-| `google/gemma-4-26B-A4B-it` | Google | Gemma Terms of Use | Base MoE model for all LoRA SFT / Offline GRPO ablations and evaluation baselines. |
+| `google/gemma-4-26B-A4B-it` | Google | Apache-2.0 | Base MoE model for all LoRA SFT / Offline GRPO ablations and evaluation baselines. |
 | `LogicStar/BaxBench` | ETH Zurich / LogicStar (`f137be64a56f2e37aa218d97790f6525ca743f1f`) | MIT | Strictly held-out OOD backend security benchmark (80 tasks across 8 scenarios; zero training overlap). |
 | Halo 1.3.0 | White Circle (`whitecircle/halo`, base commit `37fee13fca39a47b7ee4d3b357ec468f66b514ff`) | Repository license | Post-training framework (`offline-grpo`, `score-offline-grpo`, `create-whitecircle-policies`, `build_sandbox`). |
 | `google/gemma-3-27b-it` | Google (served via Nebius Token Factory) | Gemma Terms of Use | Independent external reference-free blind judge (`source: judge`, `include_reference=False`). |
