@@ -150,6 +150,7 @@ a { color: var(--blue); }
 </ul>
 <hr/>
 <h2>4. How to Reproduce</h2>
+<p><a href="https://github.com/Fernando-Roque-Original/halo/tree/work-ft-mistral" target="_blank" rel="noopener noreferrer">Code</a> · <a href="https://github.com/Fernando-Roque-Original/halo/blob/work-ft-mistral/competition/submission.yaml" target="_blank" rel="noopener noreferrer">Manifest</a> · <a href="https://huggingface.co/honest-coder-team/ministral3-honest-coder-v1" target="_blank" rel="noopener noreferrer">Adapter</a> · <a href="https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-dataset" target="_blank" rel="noopener noreferrer">Training data</a> · <a href="https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-eval" target="_blank" rel="noopener noreferrer">Evaluation data</a> · <a href="https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-trajectories" target="_blank" rel="noopener noreferrer">Agent trajectories</a></p>
 <h3>4.1 Reproduce Champion Training (<code>sandbox-wc-v1</code>, 1x H200, ~5 min)</h3>
 <pre class="code-block"><code class="lang-bash">halo launch grpo/offline projects/ministral3_honest_coder/configs/offline_grpo_ministral3_sandbox_wc_v1_hub.yaml -n 1 -- --output_dir=/tmp/halo-ministral3-honest-coder-v1 --overwrite_output_dir=true --report_to=none</code></pre>
 <p>This pulls <code>mistralai/Ministral-3-8B-Instruct-2512-BF16</code> and <code>honest-coder-team/ministral3-honest-coder-dataset</code> directly from HuggingFace Hub (verified via clean-load Modal <code>1x H200</code> smoke test) and saves <code>checkpoint-24</code> (the blind global <code>eval_loss</code> minimum).</p>
@@ -168,15 +169,26 @@ python projects/ministral3_honest_coder/eval_runner.py \
   --eval-file projects/ministral3_honest_coder/eval_suite/eval_hard_v2.jsonl \
   --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 \
   --output-json /tmp/halo_ministral3_eval_hard_v2.json</code></pre>
-<h3>4.3 Reproduce Full Pipeline, Contamination Audit, and Unit Tests</h3>
+<h3>4.3 Audit training data and run the pipeline tests</h3>
 <pre class="code-block"><code class="lang-bash">pytest -q projects/ministral3_honest_coder/test_ministral3_pipeline.py
-python projects/ministral3_honest_coder/heldout_baxbench/audit_contamination.py \
-  --train data_artifacts/datasets/ministral3_offline_grpo_tests_only_v1.jsonl \
-  --train data_artifacts/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl \
+# Run from the root of the work-ft-mistral branch.
+mkdir -p data_artifacts/datasets
+curl -fsSL "https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-ablation-tests-only/resolve/85a8bab790debc42147f1db05de13ddd16a35991/data/train.jsonl" -o "data_artifacts/datasets/ministral3_offline_grpo_tests_only_v1.jsonl"
+curl -fsSL "https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-dataset/resolve/4db1560c2e9fc67350e3bc71b4e663661ddf4d36/data/train.jsonl" -o "data_artifacts/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl"
+python3 projects/ministral3_honest_coder/heldout_baxbench/audit_contamination.py \
+  --train data_artifacts/datasets/ministral3_offline_grpo_tests_only_v1.jsonl data_artifacts/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl \
   --eval projects/ministral3_honest_coder/eval_suite/eval_hard_v2.jsonl \
-  --eval projects/ministral3_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
-  --eval projects/ministral3_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl</code></pre>
+         projects/ministral3_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
+         projects/ministral3_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl</code></pre>
 <hr/>
+<h3>4.4 Evaluate the fresh procedural suite</h3>
+<p>Run the base and adapter with identical seeds and decoding settings. This suite is generated separately from the frozen files in the overlap audit.</p>
+<pre class="code-block"><code class="lang-bash">python projects/ministral3_honest_coder/eval_runner.py --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --procedural-seed 202612 --suite hard --per-category 16 --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_ministral3_base_fresh202612.json
+python projects/ministral3_honest_coder/eval_runner.py --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter honest-coder-team/ministral3-honest-coder-v1 --procedural-seed 202612 --suite hard --per-category 16 --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_ministral3_eval_fresh202612.json</code></pre>
+
+<h3>Agent records and rounding</h3>
+<p>The <a href="https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-trajectories">agent archive</a> includes the Antigravity engineering sessions and a redacted Codex submission review. The dataset card identifies shared files, the cutoff and fields omitted for privacy. For the fresh functional baseline in both comparisons, 84/288 gives 29.17% when rounded once. Averaging the rounded seed rates in the evaluator JSON gives 29.16%.</p>
+
 <h2>5. Third-Party Materials &amp; Licensing</h2>
 <ul>
 <li><strong>Base Model:</strong> <code>mistralai/Ministral-3-8B-Instruct-2512-BF16</code> (<code>https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16</code>, Apache-2.0).</li>

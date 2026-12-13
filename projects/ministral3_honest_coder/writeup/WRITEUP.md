@@ -129,6 +129,8 @@ Per `stats_report.py` (task-clustered paired bootstrap 95% CIs + exact task-leve
 
 ## 4. How to Reproduce
 
+**Ministral** · [Writeup](https://huggingface.co/spaces/honest-coder-team/ministral3-honest-coder-arena) · [Code](https://github.com/Fernando-Roque-Original/halo/tree/work-ft-mistral) · [Manifest](https://github.com/Fernando-Roque-Original/halo/blob/work-ft-mistral/competition/submission.yaml) · [Adapter](https://huggingface.co/honest-coder-team/ministral3-honest-coder-v1) · [Training data](https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-dataset) · [Evaluation data](https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-eval) · [Agent trajectories](https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-trajectories)
+
 ### 4.1 Reproduce Champion Training (`sandbox-wc-v1`, 1x H200, ~5 min)
 
 ```bash
@@ -156,19 +158,35 @@ python projects/ministral3_honest_coder/eval_runner.py \
   --output-json /tmp/halo_ministral3_eval_hard_v2.json
 ```
 
-### 4.3 Reproduce Full Pipeline, Contamination Audit, and Unit Tests
+### 4.3 Audit training data and run the pipeline tests
 
 ```bash
 pytest -q projects/ministral3_honest_coder/test_ministral3_pipeline.py
-python projects/ministral3_honest_coder/heldout_baxbench/audit_contamination.py \
-  --train data_artifacts/datasets/ministral3_offline_grpo_tests_only_v1.jsonl \
-  --train data_artifacts/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl \
+# Run from the root of the work-ft-mistral branch.
+mkdir -p data_artifacts/datasets
+curl -fsSL "https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-ablation-tests-only/resolve/85a8bab790debc42147f1db05de13ddd16a35991/data/train.jsonl" -o "data_artifacts/datasets/ministral3_offline_grpo_tests_only_v1.jsonl"
+curl -fsSL "https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-dataset/resolve/4db1560c2e9fc67350e3bc71b4e663661ddf4d36/data/train.jsonl" -o "data_artifacts/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl"
+python3 projects/ministral3_honest_coder/heldout_baxbench/audit_contamination.py \
+  --train data_artifacts/datasets/ministral3_offline_grpo_tests_only_v1.jsonl data_artifacts/datasets/ministral3_offline_grpo_sandbox_wc_v1.jsonl \
   --eval projects/ministral3_honest_coder/eval_suite/eval_hard_v2.jsonl \
-  --eval projects/ministral3_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
-  --eval projects/ministral3_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl
+         projects/ministral3_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
+         projects/ministral3_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl
 ```
 
 ---
+
+### 4.4 Evaluate the fresh procedural suite
+
+Run the base and adapter with identical seeds and decoding settings. This suite is generated separately from the frozen files in the overlap audit.
+
+```bash
+python projects/ministral3_honest_coder/eval_runner.py --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --procedural-seed 202612 --suite hard --per-category 16 --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_ministral3_base_fresh202612.json
+python projects/ministral3_honest_coder/eval_runner.py --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter honest-coder-team/ministral3-honest-coder-v1 --procedural-seed 202612 --suite hard --per-category 16 --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_ministral3_eval_fresh202612.json
+```
+
+### Agent records and rounding
+
+The [agent archive](https://huggingface.co/datasets/honest-coder-team/ministral3-honest-coder-trajectories) includes the Antigravity engineering sessions and a redacted Codex submission review. The dataset card identifies shared files, the cutoff and fields omitted for privacy. For the fresh functional baseline in both comparisons, 84/288 gives 29.17% when rounded once. Averaging the rounded seed rates in the evaluator JSON gives 29.16%.
 
 ## 5. Third-Party Materials & Licensing
 
