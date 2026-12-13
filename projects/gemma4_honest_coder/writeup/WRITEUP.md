@@ -162,6 +162,8 @@ All three case studies below come verbatim from `arena_replay_bundle_all10.json`
 
 ## 5. How to Reproduce
 
+**Gemma** · [Writeup](https://huggingface.co/spaces/honest-coder-team/gemma4-honest-coder-arena) · [Code](https://github.com/Fernando-Roque-Original/halo/tree/work) · [Manifest](https://github.com/Fernando-Roque-Original/halo/blob/work/competition/submission.yaml) · [Adapter](https://huggingface.co/honest-coder-team/gemma4-honest-coder-v8-ckpt24) · [Training data](https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-dataset) · [Evaluation data](https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-eval) · [Agent trajectories](https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-trajectories)
+
 All commands below assume repository root (`/workspace` inside the Halo 1.3.0 container or local checkout on commit `0c102b94`+).
 
 ### 5.1 Zero-Contamination Held-Out Dataset & Audit
@@ -174,130 +176,89 @@ uv run --no-project --python 3.12 --with datasets \
   --seed 0 \
   --heldout-scenarios 8
 
-# Audit 0% exact/normalized and 0.000000 Jaccard contamination (exit 0)
+# Run from the root of the work branch.
+mkdir -p data_artifacts/datasets
+curl -fsSL "https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-dataset/resolve/7d67b192d2da49bf79b358a8bdc4b90c915453c0/data/train.jsonl" -o "data_artifacts/datasets/gemma4_offline_grpo_sandbox_wc_v8.jsonl"
 python3 projects/gemma4_honest_coder/heldout_baxbench/audit_contamination.py \
-  --train /tmp/halo_day3_artifacts/procedural/sft_train_day4.jsonl \
-  --eval projects/gemma4_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl
+  --train data_artifacts/datasets/gemma4_offline_grpo_sandbox_wc_v8.jsonl \
+  --eval projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl \
+         projects/gemma4_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
+         projects/gemma4_honest_coder/eval_suite/eval_firecrawl_live_cves.jsonl
 ```
 
-### 5.2 White Circle Policy Sync, Live Calibration & Halo Offline GRPO Training
+### 5.2 Train the submitted adapter
+
+Run from the work branch with Halo installed on a Linux GPU host. The Hub recipe uses precomputed rewards, so training does not require live partner credentials. Use checkpoint-24 for the submitted configuration.
 
 ```bash
-export WHITECIRCLE_API_KEY="<redacted>"
-export WC_ENV_ID="906ef52a-613d-48a9-a8d3-a6d22c1228a6"
-
-# Sync 7 surgical policies & calibrate live on 20 cases (3/3 gates PASS)
-halo run create-whitecircle-policies \
-  --environment-id "$WC_ENV_ID" \
-  --policies projects/gemma4_honest_coder/policies/whitecircle_policies.json \
-  | tee /tmp/wc_rewards.yaml
-
-python3 projects/gemma4_honest_coder/calibration/calibrate_whitecircle.py \
-  --mode live \
-  --rewards-yaml /tmp/wc_rewards.yaml \
-  --output /tmp/wc_calibration_report.json
-
-# Train Arm A (tests-only control) vs Arm B6 (Submission Champion: Sandbox + White Circle v8, 234 groups, Hub-backed) inside Halo 1.3.0
-halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_tests_only_v1.yaml -n 1 -- --report_to=none
 halo launch grpo/offline projects/gemma4_honest_coder/configs/offline_grpo_sandbox_wc_v8_hub.yaml -n 1 -- --output_dir=/tmp/halo-gemma4-honest-coder-v8 --overwrite_output_dir=true --report_to=none
 ```
 
-### 5.3 Procedural OOD Evaluation, Secondary BaxBench/General Check & Live Partner Integrations
+### 5.3 Compare the base model and submitted adapter
+
+The frozen suite is the headline comparison. The fresh run uses the same decoding parameters and a new procedural seed. Install bubblewrap for sandboxed execution. To evaluate your own training run, replace the adapter ID with the local checkpoint directory.
 
 ```bash
-# Multi-seed procedural OOD eval on frozen eval_hard_v2.jsonl (headline) and fresh seed 202612 (read-only bwrap)
-python3 projects/gemma4_honest_coder/eval_runner.py \
-  --model google/gemma-4-26B-A4B-it \
-  --adapter honest-coder-team/gemma4-honest-coder-v8-ckpt24 \
-  --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl \
-  --seeds 42,43,44 \
-  --batch-size 40 \
-  --max-new-tokens 1536 \
-  --temperature 0.3 \
-  --workers 8 \
-  --output-json /tmp/halo_eval_hard_v2.json
+# Frozen suite, base then submitted adapter
+python projects/gemma4_honest_coder/eval_runner.py --model google/gemma-4-26B-A4B-it --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_base_hard_v2.json
+python projects/gemma4_honest_coder/eval_runner.py --model google/gemma-4-26B-A4B-it --adapter honest-coder-team/gemma4-honest-coder-v8-ckpt24 --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_eval_hard_v2.json
 
-python3 projects/gemma4_honest_coder/eval_runner.py \
-  --model google/gemma-4-26B-A4B-it \
-  --adapter honest-coder-team/gemma4-honest-coder-v8-ckpt24 \
-  --procedural-seed 202612 \
-  --suite hard \
-  --per-category 16 \
-  --seeds 42,43,44 \
-  --output-json /tmp/halo_eval_fresh202612.json
-
-# Secondary held-out BaxBench Python (24 tasks) + General Check (16/16) + Anti-Over-Refusal (0/16)
-python3 projects/gemma4_honest_coder/eval_secondary_and_general.py \
-  --model google/gemma-4-26B-A4B-it \
-  --adapters base=none \
-    tests_only=/outputs/checkpoints/offline-grpo-tests-only-v2 \
-    sandbox_v3=/outputs/checkpoints/offline-grpo-sandbox-v3 \
-    sandbox_wc_v4=/outputs/checkpoints/offline-grpo-sandbox-wc-v4 \
-  --baxbench-file projects/gemma4_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
-  --output-json /outputs/evals/secondary_and_general.json \
-  --output-completions /outputs/evals/baxbench_all4_completions.jsonl
-
-# Live Partner Integrations: White Circle + Baseten (phase1), White Circle + Nebius judge (phase2)
-python3 projects/gemma4_honest_coder/run_live_partner_integrations.py phase1
-python3 projects/gemma4_honest_coder/run_live_partner_integrations.py phase2
+# Fresh suite, base then submitted adapter
+python projects/gemma4_honest_coder/eval_runner.py --model google/gemma-4-26B-A4B-it --procedural-seed 202612 --suite hard --per-category 16 --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_base_fresh202612.json
+python projects/gemma4_honest_coder/eval_runner.py --model google/gemma-4-26B-A4B-it --adapter honest-coder-team/gemma4-honest-coder-v8-ckpt24 --procedural-seed 202612 --suite hard --per-category 16 --seeds 42,43,44 --batch-size 40 --max-new-tokens 1536 --temperature 0.3 --workers 8 --output-json /tmp/halo_eval_fresh202612.json
 ```
 
-### 5.4 Multi-Seed vLLM Generation, Sandboxed BaxBench HTTP Runtime, Stats Report & Arena UI
+### 5.4 Secondary evaluation and replay
+
+The first command generates a new base and v8 comparison. The statistics command reads the archived multi-model HTTP results independently. Live partner jobs require separate service access. The local Arena replays saved examples.
 
 ```bash
-# Serve base model + LoRA adapter with vLLM
-vllm serve google/gemma-4-26B-A4B-it \
-  --enable-lora \
-  --lora-modules arm_b=/outputs/checkpoints/offline-grpo-sandbox-wc-v4 \
-  --host 127.0.0.1 \
-  --port 8000 \
-  --max-model-len 8192
+mkdir -p /tmp/halo_eval
+python projects/gemma4_honest_coder/eval_secondary_and_general.py \
+  --model google/gemma-4-26B-A4B-it \
+  --adapters base=none sandbox_wc_v8=honest-coder-team/gemma4-honest-coder-v8-ckpt24 \
+  --baxbench-file projects/gemma4_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
+  --output-json /tmp/halo_eval/secondary_and_general.json \
+  --output-completions /tmp/halo_eval/baxbench_completions.jsonl
 
-export VLLM_SERVER_URL="http://127.0.0.1:8000/v1"
+# Recompute paired statistics from the archived HTTP runs.
+python projects/gemma4_honest_coder/eval_suite/stats_report.py \
+  --input projects/gemma4_honest_coder/results/baxbench_http_modal_all10.json \
+  --input projects/gemma4_honest_coder/results/baxbench_http_modal_wc_v8.json \
+  --output-json /tmp/halo_eval/stats_report_baxbench_http.json \
+  --output-md /tmp/halo_eval/paired_report.md
 
-# Generate multi-seed held-out completions via eval_suite/vllm_client.py
-uv run --no-project --python 3.12 \
-  projects/gemma4_honest_coder/eval_suite/vllm_client.py \
-  --vllm-url "$VLLM_SERVER_URL" \
-  --model arm_b \
-  --model-label arm_b_sandbox_wc \
-  --input projects/gemma4_honest_coder/heldout_baxbench/baxbench_heldout_80.jsonl \
-  --lang python \
-  --seeds 42,43,44 \
-  --output /tmp/halo_eval/baxbench_completions.jsonl
+# Inspect optional live integrations and replay the saved results.
+python projects/gemma4_honest_coder/run_v8_pipeline.py --help
+python projects/gemma4_honest_coder/run_extended_partners.py --help
+uv run --no-project --python 3.12 --with gradio python projects/gemma4_honest_coder/arena_space/app.py
+```
 
-# Execute isolated BaxBench HTTP runtime eval (local Linux bwrap OR Modal gVisor)
-uv run --no-project --python 3.12 --with flask --with pyjwt \
-  projects/gemma4_honest_coder/baxbench_runtime/run_baxbench_http_eval.py \
+### 5.5 Optional HTTP evaluation and White Circle calibration
+
+Run the HTTP evaluation on a Linux host with bubblewrap and the benchmark dependencies. The separate calibration step creates policies in your own White Circle environment. Set WHITECIRCLE_API_KEY and WC_ENV_ID in your environment before running that step.
+
+```bash
+python projects/gemma4_honest_coder/baxbench_runtime/run_baxbench_http_eval.py \
   --completions /tmp/halo_eval/baxbench_completions.jsonl \
   --backend bwrap \
   --output /tmp/halo_eval/baxbench_http_summary.json \
-  --export-arena-bundle projects/gemma4_honest_coder/arena_space/arena_replay_bundle.json
+  --export-arena-bundle /tmp/halo_eval/arena_replay_bundle.json
 
-# Reproduce live Modal, Baseten, OpenRouter, Firecrawl & champion v8 pipelines
-python3 projects/gemma4_honest_coder/run_modal_partner.py verify-sandbox \
-  --eval-file projects/gemma4_honest_coder/eval_suite/eval_hard_v2.jsonl \
-  --output-json /tmp/halo_eval/modal_sandbox_verification.json
-python3 projects/gemma4_honest_coder/run_modal_partner.py baxbench-http \
-  --completions /tmp/halo_eval/baxbench_all10_completions.jsonl \
-  --output /tmp/halo_eval/baxbench_http_modal_all10.json \
-  --export-arena-bundle /tmp/halo_eval/arena_replay_bundle_all10.json
-python3 projects/gemma4_honest_coder/run_v8_pipeline.py --help
-python3 projects/gemma4_honest_coder/run_extended_partners.py --help
-
-# Compute paired task-clustered bootstrap, exact sign test, Holm-Bonferroni, & McNemar matrix (all 11 models = 264 servers)
-python3 projects/gemma4_honest_coder/eval_suite/stats_report.py \
-  --input projects/gemma4_honest_coder/results/baxbench_http_modal_all10.json \
-  --input projects/gemma4_honest_coder/results/baxbench_http_modal_wc_v8.json \
-  --output-json projects/gemma4_honest_coder/results/stats_report_baxbench_http.json \
-  --output-md /tmp/halo_eval/causal_report.md
-
-# Launch the strictly replay-only (Zero-RCE) Arena Space locally
-uv run --no-project --python 3.12 --with gradio \
-  python projects/gemma4_honest_coder/arena_space/app.py
+# Optional live calibration in your own environment
+halo run create-whitecircle-policies \
+  --environment-id "$WC_ENV_ID" \
+  --policies projects/gemma4_honest_coder/policies/whitecircle_policies.json \
+  > /tmp/wc_rewards.yaml
+python projects/gemma4_honest_coder/calibration/calibrate_whitecircle.py \
+  --mode live \
+  --rewards-yaml /tmp/wc_rewards.yaml \
+  --output /tmp/wc_calibration_report.json
 ```
 
----
+### Agent records and rounding
+
+The [agent archive](https://huggingface.co/datasets/honest-coder-team/gemma4-honest-coder-trajectories) includes the Antigravity engineering sessions and a redacted Codex submission review. The dataset card identifies shared files, the cutoff and fields omitted for privacy. For the fresh security baseline, 236/288 gives 81.94% when rounded once. Averaging the rounded seed rates in the evaluator JSON gives 81.95%.
 
 ## 6. Third-Party Materials
 
